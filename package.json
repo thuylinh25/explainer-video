@@ -45,7 +45,9 @@
     "build:cards": "node core/scripts/build-readme-assets.mjs",
     "mcp": "node core/mcp/server.mjs",
     "trailer": "node core/scripts/build-launch-trailer.mjs",
-    "test": "node core/tests/run-all-tests.mjs"
+    "test": "node core/tests/run-all-tests.mjs",
+    "qa": "node core/qa/science-qa.mjs",
+    "test:qa": "node core/tests/science-qa.test.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0",

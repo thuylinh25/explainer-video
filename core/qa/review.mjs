@@ -1,0 +1,672 @@
+/**
+ * explainer-video · core/qa/review.mjs
+ * Scientific & Educational QA engine (deterministic, zero dependencies).
+ *
+ * This engine performs STRUCTURAL and HEURISTIC review of a script /
+ * storyboard / subtitles: unsupported or absolute claims, undefined
+ * terminology, broken cause-effect chains, scene continuity, visual vs
+ * narration alignment, and educational load. It does NOT prove a claim
+ * true — scientific verification still requires checking the claim
+ * against a real authoritative source and recording that source.
+ * Scores are review heuristics only, never proof of correctness.
+ */
+
+import { detectDomains } from "./domains.mjs";
+
+export const SEVERITIES = ["critical", "major", "minor", "info"];
+
+export const DIMENSIONS = [
+  { id: "scientificAccuracy", labelVi: "Độ chính xác khoa học" },
+  { id: "logicalConsistency", labelVi: "Nhất quán logic" },
+  { id: "contentContinuity", labelVi: "Liên tục nội dung" },
+  { id: "visualAccuracy", labelVi: "Độ chính xác hình ảnh" },
+  { id: "narrationAlignment", labelVi: "Khớp lời đọc – hình – phụ đề" },
+  { id: "educationalQuality", labelVi: "Chất lượng giáo dục" },
+];
+
+const CATEGORY_DIMENSION = {
+  scientific: "scientificAccuracy",
+  safety: "scientificAccuracy",
+  logic: "logicalConsistency",
+  continuity: "contentContinuity",
+  visual: "visualAccuracy",
+  alignment: "narrationAlignment",
+  educational: "educationalQuality",
+};
+
+const SEVERITY_DEDUCTION = { critical: 25, major: 12, minor: 5, info: 1 };
+
+/* ---------------- text utilities ---------------- */
+
+export const normText = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim();
+
+export function splitSentences(text) {
+  return String(text || "")
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.!?…])\s+(?=[A-ZÀ-Ỹ0-9"“])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function wordCount(text) {
+  const m = normText(text).match(/[\p{L}\p{N}]+(?:[-/][\p{L}\p{N}]+)*/gu);
+  return m ? m.length : 0;
+}
+
+const STOP = new Set(
+  ("là của và trong một các được cho với khi này đó thì sẽ đã có không người " +
+    "the a an and or of to in is are was were be been it its this that with for on as at by from")
+    .split(" ")
+);
+
+export function contentTokens(text) {
+  return new Set(
+    (normText(text).match(/[\p{L}\p{N}]+/gu) || []).filter(
+      (w) => w.length > 2 && !STOP.has(w)
+    )
+  );
+}
+
+export function jaccard(a, b) {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+export function fmtTime(sec) {
+  if (sec == null || !Number.isFinite(sec)) return null;
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+}
+
+/* ---------------- input normalization ---------------- */
+
+/**
+ * Normalize any supported input into { title, learningObjectives, scenes, references }.
+ * Scene: { index, id, title, start, end, narration, visual, labels[],
+ *          introduces[], uses[], transition, references[] }
+ */
+export function normalizeStoryboard(input) {
+  if (!input) return { title: "", learningObjectives: [], scenes: [], references: [] };
+  const rawScenes = Array.isArray(input) ? input : input.scenes || input.shots || [];
+  const scenes = rawScenes.map((s, i) => ({
+    index: i + 1,
+    id: s.id || `scene-${i + 1}`,
+    title: s.title || s.heading || "",
+    start: numOrNull(s.start ?? s.startSec ?? s.from),
+    end: numOrNull(s.end ?? s.endSec ?? s.to),
+    narration: String(s.narration || s.voiceover || s.script || s.text || "").trim(),
+    visual: String(s.visual || s.illustration || s.image || s.description || "").trim(),
+    labels: arr(s.labels || s.label),
+    introduces: arr(s.introduces || s.newConcepts),
+    uses: arr(s.uses || s.concepts),
+    transition: String(s.transition || "").trim(),
+    references: arr(s.references || s.sources),
+  }));
+  return {
+    title: (!Array.isArray(input) && input.title) || "",
+    learningObjectives: arr(!Array.isArray(input) && (input.learningObjectives || input.objectives)),
+    scenes,
+    references: arr(!Array.isArray(input) && input.references),
+  };
+}
+
+function numOrNull(v) {
+  const n = Number(v);
+  return v == null || v === "" || !Number.isFinite(n) ? null : n;
+}
+function arr(v) {
+  if (!v) return [];
+  return (Array.isArray(v) ? v : [v]).map((x) => (typeof x === "string" ? x : x)).filter(Boolean);
+}
+
+/** Plain script text -> scenes (one per paragraph; long paragraphs stay whole). */
+export function scriptToScenes(text) {
+  const paras = String(text || "")
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const chunks = paras.length > 1 ? paras : splitSentences(text).reduce((acc, s) => {
+    if (!acc.length || wordCount(acc[acc.length - 1]) > 55) acc.push(s);
+    else acc[acc.length - 1] += " " + s;
+    return acc;
+  }, []);
+  return normalizeStoryboard(chunks.map((narration) => ({ narration })));
+}
+
+/** Parse SRT into cues [{start,end,text}] (seconds). */
+export function parseSrt(srt) {
+  const cues = [];
+  const blocks = String(srt || "").replace(/\r/g, "").split(/\n\s*\n/);
+  for (const b of blocks) {
+    const m = b.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
+    if (!m) continue;
+    const t = (h, mi, s, ms) => +h * 3600 + +mi * 60 + +s + +ms / 1000;
+    const text = b
+      .split("\n")
+      .filter((l) => !/^\d+$/.test(l.trim()) && !l.includes("-->"))
+      .join(" ")
+      .replace(/<[^>]+>/g, "")
+      .trim();
+    if (text) cues.push({ start: t(m[1], m[2], m[3], m[4]), end: t(m[5], m[6], m[7], m[8]), text });
+  }
+  return cues;
+}
+
+/* ---------------- lexicons ---------------- */
+
+const ABSOLUTES = [
+  "luôn luôn", "luôn", "tất cả", "mọi trường hợp", "không bao giờ", "chắc chắn",
+  "hoàn toàn", "tuyệt đối", "duy nhất", "chữa khỏi hẳn", "always", "never",
+  "all cases", "every single", "guaranteed", "completely cures", "100%",
+];
+const QUALIFIERS = [
+  "thường", "có thể", "đa số", "nhiều trường hợp", "ở nhiều người", "tùy",
+  "usually", "often", "may", "can", "in many", "typically", "depends",
+];
+const CAUSAL = ["vì vậy", "do đó", "nên", "khiến", "gây ra", "dẫn đến", "because", "therefore", "causes", "leads to", "results in"];
+const MECHANISM = ["thông qua", "bằng cách", "cơ chế", "khi ", "qua ", "nhờ", "via", "through", "by ", "mechanism", "when "];
+const CONCLUSION = ["kết luận", "tóm lại", "như vậy", "in conclusion", "to summarize", "overall"];
+const BRIDGE = [
+  "tiếp theo", "sau đó", "trước khi", "khi đó", "nhưng", "tuy nhiên", "vì vậy",
+  "để hiểu", "quay lại", "ở bước", "next", "then", "however", "but", "so ", "now",
+];
+const UNSAFE_MEDICAL = [
+  "tự uống", "tự dùng thuốc", "ngừng thuốc", "bỏ thuốc", "không cần đi khám",
+  "không cần gặp bác sĩ", "stop taking", "no need to see a doctor",
+];
+const DISCLAIMER = [
+  "không thay thế tư vấn", "đi khám", "cấp cứu", "gặp bác sĩ", "hỏi bác sĩ",
+  "not a substitute", "seek medical", "emergency", "see a doctor",
+];
+/** Structures that must be visible+labeled when narration names them. */
+const STRUCTURES = [
+  "ty thể", "mitochondri", "nhân tế bào", "nucleus", "nhiễm sắc thể", "chromosome",
+  "ribosome", "màng tế bào", "cell membrane", "chạc sao chép", "replication fork",
+  "lỗ nhân", "nuclear pore", "nucleotide", "dna polymerase", "rna polymerase",
+  "thận", "kidney", "gan", "liver", "phổi", "lung", "tim", "heart", "não", "brain",
+  "xương", "bone", "mạch máu", "blood vessel", "dây thần kinh", "nerve",
+  "hố đen", "black hole", "ngân hà", "galaxy", "mảng kiến tạo", "tectonic",
+];
+const CLICKBAIT = [
+  "chữa khỏi 100%", "bí mật động trời", "sốc", "không ai dám nói", "bác sĩ không muốn bạn biết",
+  "thần dược", "khỏi hẳn sau", "secret cure", "doctors don't want", "shocking secret", "miracle cure",
+];
+const HOOK_SIGNALS = ["?", "vì sao", "tại sao", "thế nào", "điều gì", "nếu ", "nghịch lý", "why", "how", "what if"];
+const GENERIC_OPENING = ["xin chào", "chào mừng", "welcome", "hôm nay chúng ta sẽ tìm hiểu", "today we will learn"];
+const JARGON = [
+  "phosphoryl hóa", "ubiquitin", "apoptosis", "cytokine", "interleukin", "angiogenesis",
+  "epigenetic", "methyl hóa", "transposon", "telomere", "ribonucleoprotein",
+  "phosphorylation", "ubiquitination", "cytokines", "epigenetics", "methylation",
+];
+const MISLEADING_MOTION = [
+  "bay xuyên qua", "xuyên qua tường", "dịch chuyển tức thời", "teleport",
+  "phóng to vô hạn", "zoom vô hạn", "không trọng lực trong cơ thể",
+];
+
+/* ---------------- issue factory ---------------- */
+
+function makeIssue({ scene, category, severity, title, explanation, correction, replacement }) {
+  const where = scene
+    ? `Cảnh ${scene.index}${scene.start != null ? ` (${fmtTime(scene.start)}${scene.end != null ? "–" + fmtTime(scene.end) : ""})` : ""}`
+    : "Toàn video";
+  return {
+    sceneIndex: scene ? scene.index : null,
+    timestamp: scene && scene.start != null ? fmtTime(scene.start) : null,
+    location: where,
+    category,
+    dimension: CATEGORY_DIMENSION[category] || "educationalQuality",
+    severity,
+    title,
+    explanation,
+    correction,
+    replacement: replacement || "",
+    revisionPrompt:
+      `Sửa ${where.toLowerCase()} của video explainer: ${title}. ` +
+      `${correction} ` +
+      (replacement ? `Nội dung thay thế gợi ý: "${replacement}" ` : "") +
+      `Giữ nguyên giọng đọc, phong cách hình và các cảnh còn lại; sau khi sửa chạy lại QA khoa học (pre + post) và báo cáo phần đã đổi.`,
+  };
+}
+
+/* ---------------- main review ---------------- */
+
+/**
+ * Review a normalized storyboard.
+ * options: { phase: "pre"|"post", maxSceneSeconds=20, references=[],
+ *            subtitleCues=null, videoMeta=null, inspectionScope }
+ */
+export function reviewStoryboard(board, options = {}) {
+  const phase = options.phase || "pre";
+  const maxSceneSeconds = options.maxSceneSeconds ?? 20;
+  const scenes = board.scenes || [];
+  const references = [...(board.references || []), ...(options.references || [])];
+  const issues = [];
+  const fullText = scenes.map((s) => `${s.title} ${s.narration} ${s.visual}`).join("\n");
+  const domains = detectDomains(fullText);
+  const domainIds = new Set(domains.map((d) => d.id));
+
+  if (!scenes.length) {
+    issues.push(makeIssue({
+      category: "continuity", severity: "critical",
+      title: "Không có cảnh/kịch bản để review",
+      explanation: "Đầu vào không chứa cảnh nào; không thể kiểm chứng nội dung.",
+      correction: "Cung cấp kịch bản hoặc storyboard có lời đọc từng cảnh.",
+    }));
+  }
+
+  /* --- references hygiene: never fabricate, flag incomplete --- */
+  for (const ref of references) {
+    if (typeof ref === "string") {
+      if (ref.trim().length < 12) {
+        issues.push(makeIssue({
+          category: "scientific", severity: "minor",
+          title: `Tham chiếu quá sơ sài: "${ref}"`,
+          explanation: "Không đủ thông tin để người khác tìm lại nguồn (tác giả/tổ chức, tiêu đề, năm hoặc URL).",
+          correction: "Bổ sung chi tiết truy xuất được của nguồn thật đã đọc; không bịa trích dẫn.",
+        }));
+      }
+    } else if (ref && typeof ref === "object") {
+      const missing = ["title", "publisher"].filter((k) => !ref[k] && !ref.author && !ref.url);
+      if (!ref.title || (!ref.publisher && !ref.author && !ref.url)) {
+        issues.push(makeIssue({
+          category: "scientific", severity: "minor",
+          title: "Tham chiếu thiếu trường truy xuất",
+          explanation: `Tham chiếu ${JSON.stringify(ref).slice(0, 120)} thiếu tiêu đề hoặc nhà xuất bản/tác giả/URL (${missing.join(", ")}).`,
+          correction: "Ghi đủ tiêu đề + tổ chức/tác giả + năm/URL của nguồn thật.",
+        }));
+      }
+    }
+  }
+
+  /* --- per-scene checks --- */
+  const definedAt = new Map(); // term -> first scene index where defined/introduced
+  const firstUseAt = new Map();
+  const acronymExpansions = new Map();
+
+  scenes.forEach((scene, i) => {
+    const text = scene.narration;
+    const low = normText(text);
+    const sentences = splitSentences(text);
+
+    // timing sanity + max illustration duration
+    if (scene.start != null && scene.end != null) {
+      if (scene.end <= scene.start) {
+        issues.push(makeIssue({ scene, category: "continuity", severity: "major",
+          title: "Mốc thời gian cảnh không hợp lệ",
+          explanation: `Cảnh bắt đầu ${fmtTime(scene.start)} nhưng kết thúc ${fmtTime(scene.end)}.`,
+          correction: "Sửa mốc bắt đầu/kết thúc theo audio thật." }));
+      } else if (maxSceneSeconds && scene.end - scene.start > maxSceneSeconds) {
+        issues.push(makeIssue({ scene, category: "visual", severity: "major",
+          title: `Một minh họa kéo dài ${(scene.end - scene.start).toFixed(1)} giây (>${maxSceneSeconds} giây)`,
+          explanation: "Ảnh minh họa đứng quá lâu làm người xem mất liên kết hình–lời và giảm chú ý.",
+          correction: `Chia thành các cảnh phụ ≤${maxSceneSeconds} giây, đổi minh họa hoặc góc/crop, nhãn bám cấu trúc.` }));
+      }
+      const prev = scenes[i - 1];
+      if (prev && prev.end != null && scene.start < prev.end - 0.05) {
+        issues.push(makeIssue({ scene, category: "continuity", severity: "major",
+          title: "Cảnh chồng lấn thời gian với cảnh trước",
+          explanation: `Cảnh trước kết thúc ${fmtTime(prev.end)}, cảnh này bắt đầu ${fmtTime(scene.start)}.`,
+          correction: "Căn lại timeline theo mốc im lặng/audio thật, không chia đều." }));
+      }
+    }
+
+    // missing visual in pre-generation storyboard
+    if (phase === "pre" && scenes.length > 1 && !scene.visual && !scene.labels.length) {
+      issues.push(makeIssue({ scene, category: "visual", severity: "major",
+        title: "Cảnh chưa có mô tả hình minh họa",
+        explanation: "Không thể kiểm tra khớp hình–lời trước render nếu cảnh không mô tả hình/nhãn.",
+        correction: "Bổ sung mô tả minh họa + nhãn chính gắn sát cấu trúc cho cảnh này trong mockup." }));
+    }
+
+    for (const sent of sentences) {
+      const sLow = normText(sent);
+      const hasNumber = /\d/.test(sent);
+      const qualified = QUALIFIERS.some((q) => sLow.includes(q));
+
+      // numeric claim without any recorded source
+      if (hasNumber && !references.length && !scene.references.length) {
+        issues.push(makeIssue({ scene, category: "scientific", severity: "major",
+          title: "Khẳng định có số liệu nhưng chưa ghi nguồn",
+          explanation: `Câu "${sent.slice(0, 140)}" chứa số liệu mà storyboard không ghi nguồn kiểm chứng.`,
+          correction: "Kiểm chứng số liệu ở nguồn thẩm quyền của lĩnh vực, ghi tham chiếu thật (tổ chức, tiêu đề, năm/URL); nếu không tìm được nguồn, bỏ hoặc làm mềm số liệu.",
+          replacement: sent.replace(/\d[\d.,]*\s*(%|lần|năm|ngày|giờ|phút|giây|km|m|kg|mg)?/g, "một phần đáng kể") }));
+      }
+
+      // absolute claims
+      const abs = ABSOLUTES.find((a) => sLow.includes(a));
+      if (abs && !qualified) {
+        issues.push(makeIssue({ scene, category: "scientific", severity: "major",
+          title: `Khẳng định tuyệt đối ("${abs}") chưa được làm mềm`,
+          explanation: `Câu "${sent.slice(0, 140)}" nói như đúng mọi trường hợp; khoa học hiếm khi tuyệt đối như vậy.`,
+          correction: "Thêm phạm vi/điều kiện: 'ở nhiều người', 'thường', 'có thể', 'tùy loại/giai đoạn', hoặc dẫn nguồn cho khẳng định mạnh.",
+          replacement: sent.replace(new RegExp(abs, "i"), "thường") }));
+      }
+
+      // unsafe medical advice
+      if (domainIds.has("medicine") && UNSAFE_MEDICAL.some((u) => sLow.includes(u))) {
+        issues.push(makeIssue({ scene, category: "safety", severity: "critical",
+          title: "Lời khuyên y tế nguy hiểm",
+          explanation: `Câu "${sent.slice(0, 140)}" có thể khiến người xem tự dùng/ngừng thuốc hoặc trì hoãn đi khám.`,
+          correction: "Bỏ lời khuyên tự điều trị; thay bằng hướng dẫn gặp bác sĩ/cấp cứu khi có dấu hiệu nguy hiểm.",
+          replacement: "Không tự dùng hay ngừng thuốc; hãy trao đổi với bác sĩ điều trị, và đi cấp cứu ngay khi có dấu hiệu nguy hiểm." }));
+      }
+
+      // dosage specifics
+      if (domainIds.has("medicine") && /\d+\s*(mg|mcg|µg|ml|viên|liều\/ngày)/i.test(sent)) {
+        issues.push(makeIssue({ scene, category: "safety", severity: "critical",
+          title: "Nêu liều lượng thuốc cụ thể",
+          explanation: `Câu "${sent.slice(0, 140)}" nêu liều cụ thể trong video giáo dục phổ thông.`,
+          correction: "Bỏ liều cụ thể; chỉ giải thích cơ chế và khuyên hỏi bác sĩ/dược sĩ." }));
+      }
+
+      // causal claim without mechanism
+      const causal = CAUSAL.find((c) => sLow.includes(c));
+      if (causal && !MECHANISM.some((m) => sLow.includes(m)) && wordCount(sent) > 8) {
+        issues.push(makeIssue({ scene, category: "logic", severity: "minor",
+          title: "Quan hệ nhân–quả chưa nêu cơ chế",
+          explanation: `Câu "${sent.slice(0, 140)}" khẳng định nhân quả nhưng chưa nói qua cơ chế/bước trung gian nào.`,
+          correction: "Thêm một câu cầu nối cơ chế: A tác động lên B qua bước nào, rồi mới tới hệ quả." }));
+      }
+
+      // long sentence / cognitive load
+      if (wordCount(sent) > 34) {
+        issues.push(makeIssue({ scene, category: "educational", severity: "minor",
+          title: `Câu quá dài (${wordCount(sent)} từ)`,
+          explanation: `Câu "${sent.slice(0, 140)}…" dồn nhiều ý, khó theo khi nghe một lần.`,
+          correction: "Tách thành câu ngắn, một ý nhân quả mỗi câu; thuật ngữ giải thích plain ngay lần đầu." }));
+      }
+    }
+
+    // acronym first use without expansion
+    const acronyms = [...new Set((text.match(/\b[A-Z]{2,}(?:-[A-Z0-9]+)?\b/g) || []))];
+    for (const ac of acronyms) {
+      if (!firstUseAt.has(ac)) {
+        firstUseAt.set(ac, scene.index);
+        const expanded =
+          low.includes(`(${ac.toLowerCase()})`) ||
+          new RegExp(`${ac}\\s*\\(`).test(text) ||
+          sentences.some((s) => s.includes(ac) && /(là|viết tắt|stands for|means)/i.test(s));
+        if (!expanded && !["DNA", "RNA", "MRNA"].includes(ac)) {
+          issues.push(makeIssue({ scene, category: "educational", severity: "major",
+            title: `Thuật ngữ viết tắt "${ac}" chưa được giải thích ở lần đầu`,
+            explanation: "Người xem phổ thông không biết viết tắt này nghĩa là gì khi nó xuất hiện.",
+            correction: `Viết đầy đủ + giải thích plain một cụm ngắn ngay lần đầu nhắc ${ac}, sau đó mới dùng viết tắt.` }));
+        }
+      }
+      const exp = text.match(new RegExp(`([\\p{L} ]{4,60})\\s*\\(${ac}\\)`, "u"));
+      if (exp) {
+        const key = normText(exp[1]);
+        if (acronymExpansions.has(ac) && acronymExpansions.get(ac) !== key) {
+          issues.push(makeIssue({ scene, category: "logic", severity: "major",
+            title: `Viết tắt "${ac}" được mở rộng không nhất quán`,
+            explanation: `"${acronymExpansions.get(ac)}" ở cảnh trước nhưng "${key}" ở cảnh này.`,
+            correction: "Thống nhất một cách gọi cho thuật ngữ trong toàn video." }));
+        }
+        acronymExpansions.set(ac, key);
+      }
+    }
+
+    // concept introduced/used bookkeeping
+    for (const c of scene.introduces) definedAt.set(normText(c), scene.index);
+    for (const c of scene.uses) {
+      const key = normText(c);
+      if (!definedAt.has(key)) {
+        issues.push(makeIssue({ scene, category: "continuity", severity: "major",
+          title: `Khái niệm "${c}" được dùng trước khi giới thiệu`,
+          explanation: "Storyboard khai báo cảnh dùng khái niệm này nhưng chưa cảnh nào trước đó giới thiệu nó.",
+          correction: `Thêm định nghĩa plain cho "${c}" ở cảnh trước hoặc ngay đầu cảnh này, kèm nhãn trên hình.` }));
+      }
+    }
+    // definition pattern "X là ..." registers a definition
+    for (const m of text.matchAll(/([\p{L}][\p{L} ]{2,30}?)\s+là\s+/gu)) {
+      const term = normText(m[1]).split(" ").slice(-3).join(" ");
+      if (!definedAt.has(term)) definedAt.set(term, scene.index);
+    }
+
+    /* visual vs narration alignment */
+    const visualText = normText(`${scene.visual} ${scene.labels.join(" ")}`);
+    if (scene.visual || scene.labels.length) {
+      for (const st of STRUCTURES) {
+        const inNarration = low.includes(st);
+        const inVisual = visualText.includes(st);
+        if (inNarration && !inVisual) {
+          issues.push(makeIssue({ scene, category: "alignment", severity: "major",
+            title: `Lời đọc nhắc "${st}" nhưng hình/nhãn không có cấu trúc này`,
+            explanation: "Người xem nghe tên cấu trúc nhưng không thấy nó được chỉ ra — lỗi gắn nhãn chay lên hình gần nhất.",
+            correction: `Vẽ đúng cấu trúc "${st}", nhãn nhỏ gắn sát với đường chỉ chạm đúng cấu trúc, xuất hiện đúng lúc lời đọc nhắc tới.` }));
+        } else if (inVisual && !inNarration && scene.labels.some((l) => normText(l).includes(st))) {
+          issues.push(makeIssue({ scene, category: "alignment", severity: "minor",
+            title: `Nhãn "${st}" xuất hiện nhưng lời đọc không gọi tên`,
+            explanation: "Cấu trúc nổi bật có nhãn mà lời đọc không nhắc khiến người xem tự hỏi đó là gì.",
+            correction: `Thêm một cụm ngắn gọi tên "${st}" trong lời đọc, hoặc bỏ nhãn nếu không thuộc ý của cảnh.` }));
+        }
+      }
+      const motion = MISLEADING_MOTION.find((m) => visualText.includes(m));
+      if (motion) {
+        issues.push(makeIssue({ scene, category: "visual", severity: "major",
+          title: `Chuyển động gây hiểu sai khoa học ("${motion}")`,
+          explanation: "Mô tả hình chứa chuyển động không thể xảy ra như trình bày thật.",
+          correction: "Đổi chuyển động đúng cơ chế thật, hoặc ghi rõ trên hình là sơ đồ tượng trưng/không theo tỉ lệ." }));
+      }
+    }
+
+    // educational load per scene
+    if (wordCount(text) > 110) {
+      issues.push(makeIssue({ scene, category: "educational", severity: "minor",
+        title: `Cảnh dồn ${wordCount(text)} từ lời đọc`,
+        explanation: "Một cảnh quá nhiều ý làm tăng tải nhận thức và khó khớp hình.",
+        correction: "Chia cảnh theo ý nhân quả, mỗi cảnh một ý chính, minh họa ≤20 giây." }));
+    }
+    if (scene.introduces.length > 4) {
+      issues.push(makeIssue({ scene, category: "educational", severity: "minor",
+        title: `Giới thiệu ${scene.introduces.length} khái niệm mới trong một cảnh`,
+        explanation: "Quá nhiều khái niệm mới cùng lúc khiến người xem không kịp gắn với hình.",
+        correction: "Giới thiệu tối đa 2–3 khái niệm mới mỗi cảnh, khái niệm phụ để nhãn nhỏ không đọc thành lời." }));
+    }
+  });
+
+  /* --- continuity between consecutive scenes --- */
+  for (let i = 1; i < scenes.length; i++) {
+    const prev = scenes[i - 1];
+    const cur = scenes[i];
+    const sim = jaccard(contentTokens(prev.narration), contentTokens(cur.narration));
+    if (sim > 0.62 && wordCount(cur.narration) > 12) {
+      issues.push(makeIssue({ scene: cur, category: "continuity", severity: "major",
+        title: "Cảnh lặp lại nội dung cảnh trước",
+        explanation: `Độ trùng lặp từ khóa ${(sim * 100).toFixed(0)}% với cảnh ${prev.index}; người xem nghe lại cùng một ý.`,
+        correction: "Cắt phần lặp, hoặc biến cảnh này thành bước nhân quả tiếp theo với minh họa mới." }));
+    } else if (sim < 0.03 && wordCount(prev.narration) > 15 && wordCount(cur.narration) > 15) {
+      const hasBridge =
+        BRIDGE.some((b) => normText(cur.narration).startsWith(b) || normText(cur.transition).includes(b)) ||
+        cur.transition.length > 0;
+      if (!hasBridge) {
+        issues.push(makeIssue({ scene: cur, category: "continuity", severity: "minor",
+          title: "Chuyển cảnh thiếu cầu nối",
+          explanation: `Cảnh ${cur.index} gần như không chia sẻ khái niệm nào với cảnh ${prev.index} và không có câu chuyển.`,
+          correction: "Thêm một câu cầu nối nhân quả/thời gian nối ý cảnh trước sang cảnh này." }));
+      }
+    }
+  }
+
+  /* --- conclusion must follow from content --- */
+  if (scenes.length >= 3) {
+    const last = scenes[scenes.length - 1];
+    const earlier = contentTokens(scenes.slice(0, -1).map((s) => s.narration).join(" "));
+    const lastTokens = contentTokens(last.narration);
+    const overlap = [...lastTokens].filter((t) => earlier.has(t)).length;
+    const hasConclusionWord = CONCLUSION.some((c) => normText(last.narration).includes(c));
+    if (hasConclusionWord && lastTokens.size > 6 && overlap / lastTokens.size < 0.25) {
+      issues.push(makeIssue({ scene: last, category: "logic", severity: "major",
+        title: "Kết luận chứa khái niệm chưa từng được giải thích",
+        explanation: "Phần kết nhắc nhiều từ khóa không xuất hiện trong các cảnh trước — kết luận không suy ra từ nội dung đã trình bày.",
+        correction: "Kết luận chỉ tóm tắt chuỗi nhân quả đã giải thích; khái niệm mới phải được giới thiệu ở cảnh thân bài." }));
+    }
+    if (!hasConclusionWord && scenes.length >= 5) {
+      issues.push(makeIssue({ scene: last, category: "educational", severity: "minor",
+        title: "Thiếu cảnh kết luận/tóm tắt chuỗi nhân quả",
+        explanation: "Video dài kết thúc đột ngột, người xem không được nhắc lại mạch chính.",
+        correction: "Thêm cảnh cuối tóm tắt chuỗi nhân quả một câu và ý nghĩa thực tế." }));
+    }
+  }
+
+  /* --- medical disclaimer --- */
+  if (domainIds.has("medicine")) {
+    const hasDisclaimer = DISCLAIMER.some((d) => normText(fullText).includes(d));
+    if (!hasDisclaimer) {
+      issues.push(makeIssue({ category: "safety", severity: "major",
+        title: "Video y khoa thiếu cảnh báo an toàn",
+        explanation: "Không thấy dấu hiệu cảnh báo, hướng dẫn đi khám/cấp cứu hay dòng không thay thế tư vấn y tế.",
+        correction: "Thêm cảnh/khối cảnh báo riêng: dấu hiệu nguy hiểm, đi khám sớm/cấp cứu, không tự dùng thuốc, nguồn kiểm chứng." }));
+    }
+  }
+
+  /* --- comprehensibility == accuracy; engagement without clickbait ---
+   * Linh's standing priorities (2026-12-21): plain comprehensibility ranks
+   * EQUAL to scientific accuracy, and hook/pacing/curiosity/retention are
+   * first-class requirements — but never via misleading clickbait. */
+  if (scenes.length) {
+    const first = scenes[0];
+    const firstLow = normText(`${board.title} ${first.title} ${first.narration}`);
+    if (GENERIC_OPENING.some((g) => normText(first.narration).startsWith(g))) {
+      issues.push(makeIssue({ scene: first, category: "educational", severity: "major",
+        title: "Mở đầu chào hỏi chung chung, không có hook",
+        explanation: "3 giây đầu quyết định giữ chân; mở đầu kiểu 'chào mừng/hôm nay chúng ta sẽ tìm hiểu' không tạo tò mò.",
+        correction: "Mở thẳng bằng câu hỏi cơ chế, nghịch lý hoặc tương phản khỏe/bệnh thấy ngay trên hình; định nghĩa sớm ngay sau hook." }));
+    } else if (!HOOK_SIGNALS.some((h) => firstLow.includes(h))) {
+      issues.push(makeIssue({ scene: first, category: "educational", severity: "minor",
+        title: "Hook mở đầu chưa rõ câu hỏi/tò mò",
+        explanation: "Cảnh đầu chưa có câu hỏi, nghịch lý hay tương phản để người xem muốn xem tiếp.",
+        correction: "Đặt câu hỏi 'vì sao/thế nào' hoặc tương phản trực quan ở cảnh đầu, trả lời dần theo chuỗi nhân quả." }));
+    }
+    const titleLow = normText(board.title);
+    const bait = CLICKBAIT.find((c) => titleLow.includes(c) || normText(first.narration).includes(c));
+    if (bait) {
+      issues.push(makeIssue({ scene: first, category: "scientific", severity: "major",
+        title: `Clickbait gây hiểu sai ("${bait}")`,
+        explanation: "Tiêu đề/hook hứa hẹn vượt quá nội dung khoa học thật — giữ chân bằng tò mò thật, không bằng hứa hẹn sai.",
+        correction: "Đổi tiêu đề thành câu hỏi cơ chế trung thực mà video trả lời trọn vẹn; bỏ hứa hẹn chữa khỏi/bí mật/sốc." }));
+    }
+    // pacing: long narration without visual change markers
+    scenes.forEach((scene) => {
+      if (wordCount(scene.narration) > 75 && !scene.transition) {
+        issues.push(makeIssue({ scene, category: "educational", severity: "minor",
+          title: "Nhịp cảnh chậm: lời dài, ít điểm đổi hình",
+          explanation: "Cảnh dài không điểm chuyển hình/câu hỏi giữ nhịp dễ làm người xem rời đi giữa chừng.",
+          correction: "Chia nhịp 3,5–5 giây đổi điểm nhấn hình/camera, cảnh minh họa ≤20 giây, mỗi đoạn một ý nhân quả." }));
+      }
+      const jargonHits = JARGON.filter((j) => normText(scene.narration).includes(j));
+      const definedHere = /(là|nghĩa là|tức là|means|is called)/i.test(scene.narration);
+      if (jargonHits.length >= 2 && !definedHere) {
+        issues.push(makeIssue({ scene, category: "educational", severity: "major",
+          title: `Dày thuật ngữ khó chưa giải thích plain (${jargonHits.join(", ")})`,
+          explanation: "Dễ hiểu ngang chính xác: thuật ngữ chuyên sâu dồn dập không giải thích khiến người xem phổ thông mất mạch.",
+          correction: "Giữ tối đa một thuật ngữ chính mỗi cảnh, giải thích plain ngay lần đầu kèm nhãn trên hình; thuật ngữ phụ để nhãn nhỏ không đọc." }));
+      }
+    });
+    // curiosity loop must pay off: opening question answered by conclusion overlap
+    if (firstLow.includes("?") && scenes.length >= 3) {
+      const qTokens = contentTokens(`${board.title} ${first.narration}`);
+      const bodyTokens = contentTokens(scenes.slice(1).map((s) => s.narration).join(" "));
+      const answered = [...qTokens].filter((t) => bodyTokens.has(t)).length;
+      if (qTokens.size > 4 && answered / qTokens.size < 0.3) {
+        issues.push(makeIssue({ category: "educational", severity: "major",
+          title: "Câu hỏi hook không được trả lời trong thân bài",
+          explanation: "Hook tạo tò mò nhưng nội dung sau đó không quay lại trả lời — dạng clickbait mềm, mất niềm tin.",
+          correction: "Trả lời trực tiếp câu hỏi mở đầu theo chuỗi nhân quả và nhắc lại đáp án ở cảnh kết." }));
+      }
+    }
+  }
+
+  /* --- learning objectives coverage --- */
+  for (const obj of board.learningObjectives || []) {
+    const objTokens = contentTokens(obj);
+    const covered = [...objTokens].filter((t) => normText(fullText).includes(t)).length;
+    if (objTokens.size && covered / objTokens.size < 0.4) {
+      issues.push(makeIssue({ category: "educational", severity: "major",
+        title: `Mục tiêu học tập chưa được bao phủ: "${obj}"`,
+        explanation: "Từ khóa của mục tiêu hầu như không xuất hiện trong kịch bản.",
+        correction: "Thêm cảnh đạt mục tiêu này hoặc bỏ mục tiêu khỏi cam kết của video." }));
+    }
+  }
+
+  /* --- subtitle vs script alignment (post) --- */
+  if (options.subtitleCues?.length && scenes.length) {
+    const subText = options.subtitleCues.map((c) => c.text).join(" ");
+    const sim = jaccard(contentTokens(subText), contentTokens(scenes.map((s) => s.narration).join(" ")));
+    if (sim < 0.55) {
+      issues.push(makeIssue({ category: "alignment", severity: "major",
+        title: "Phụ đề lệch đáng kể so với kịch bản",
+        explanation: `Độ trùng lặp từ khóa phụ đề–kịch bản chỉ ${(sim * 100).toFixed(0)}%; phụ đề phải nguyên văn lời đọc.`,
+        correction: "Căn lại phụ đề nguyên văn theo mốc im lặng thật trong audio, kèm bảng audit cue." }));
+    }
+    const longCue = options.subtitleCues.find((c) => c.end - c.start > 8);
+    if (longCue) {
+      issues.push(makeIssue({ category: "alignment", severity: "minor",
+        title: `Cue phụ đề đứng yên ${(longCue.end - longCue.start).toFixed(1)} giây`,
+        explanation: `Cue tại ${fmtTime(longCue.start)} quá dài; phụ đề nên đổi theo cụm lời đọc.`,
+        correction: "Chia cue ngắn nguyên văn, đổi theo lời đọc." }));
+    }
+  }
+
+  /* --- video duration vs storyboard (post) --- */
+  if (options.videoMeta?.durationSec && scenes.length) {
+    const plannedEnd = Math.max(...scenes.map((s) => s.end || 0));
+    if (plannedEnd > 0 && Math.abs(options.videoMeta.durationSec - plannedEnd) > Math.max(3, plannedEnd * 0.08)) {
+      issues.push(makeIssue({ category: "alignment", severity: "major",
+        title: "Thời lượng video lệch storyboard",
+        explanation: `Video dài ${options.videoMeta.durationSec.toFixed(1)}s nhưng storyboard kết thúc ở ${plannedEnd.toFixed(1)}s.`,
+        correction: "Kiểm tra cảnh bị cắt/thừa và căn lại timeline theo audio thật." }));
+    }
+  }
+
+  /* --- scores + gate --- */
+  const scores = {};
+  for (const d of DIMENSIONS) scores[d.id] = 100;
+  for (const issue of issues) {
+    scores[issue.dimension] = Math.max(0, scores[issue.dimension] - SEVERITY_DEDUCTION[issue.severity]);
+  }
+  const counts = { critical: 0, major: 0, minor: 0, info: 0 };
+  for (const i of issues) counts[i.severity]++;
+  const gate =
+    counts.critical > 0 || counts.major > 0
+      ? "blocked"
+      : counts.minor > 0
+        ? "conditional"
+        : "approved";
+
+  return {
+    phase,
+    title: board.title || "",
+    sceneCount: scenes.length,
+    domains: domains.map((d) => ({
+      id: d.id, labelVi: d.labelVi, labelEn: d.labelEn,
+      hitCount: d.hitCount, matchedKeywords: d.matchedKeywords,
+      sourceVenues: d.sourceVenues, safetyNotes: d.safetyNotes,
+    })),
+    references,
+    issues: issues.sort(
+      (a, b) =>
+        SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
+        (a.sceneIndex || 999) - (b.sceneIndex || 999)
+    ),
+    counts,
+    scores,
+    gate,
+    publicationRecommendation:
+      gate === "blocked"
+        ? "CHƯA ĐĂNG — còn lỗi nghiêm trọng/lớn chưa sửa."
+        : gate === "conditional"
+          ? "ĐĂNG ĐƯỢC SAU KHI SỬA các điểm nhỏ, hoặc ghi nhận rủi ro còn lại."
+          : "ĐẠT cổng QA tự động — vẫn cần người kiểm chứng nguồn và xem khung hình cuối trước khi đăng.",
+    inspectionScope: options.inspectionScope || (phase === "post" ? "script/storyboard/subtitles" : "script/storyboard"),
+    videoInspected: Boolean(options.videoInspected),
+  };
+}

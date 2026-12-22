@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+/**
+ * explainer-video · core/tests/science-qa.test.mjs
+ * Tests for the integrated Scientific & Educational QA system.
+ * Run standalone: node core/tests/science-qa.test.mjs  (also suite 9 of npm test)
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { detectDomains, DOMAINS } from "../qa/domains.mjs";
+import { normalizeStoryboard, scriptToScenes, parseSrt, reviewStoryboard } from "../qa/review.mjs";
+import { renderVietnameseReport } from "../qa/report.mjs";
+import { runScienceQa } from "../qa/science-qa.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+let passed = 0;
+const pass = (label) => { passed++; console.log(`  ✓ ${label}`); };
+
+/* 1. Domain detection covers all 8 supported domains */
+{
+  const samples = {
+    medicine: "Bệnh nhân ung thư hóa trị cần theo dõi triệu chứng",
+    anatomy: "Giải phẫu thận và mạch máu trong cơ quan",
+    biology: "Tế bào có ty thể và ribosome tạo protein",
+    genetics: "DNA phiên mã thành mRNA, đột biến trên nhiễm sắc thể",
+    physics: "Lực hấp dẫn và năng lượng sóng điện trường",
+    chemistry: "Phản ứng phân tử liên kết nguyên tử electron",
+    astronomy: "Ngân hà, hố đen và quỹ đạo hành tinh quanh mặt trời",
+    "earth-science": "Khí hậu, mảng kiến tạo, động đất và đại dương",
+  };
+  assert.equal(DOMAINS.length, 8);
+  for (const [id, text] of Object.entries(samples)) {
+    assert.ok(detectDomains(text).some((d) => d.id === id), `domain ${id} not detected`);
+  }
+  pass("Domain detection: medicine/anatomy/biology/genetics/physics/chemistry/astronomy/earth-science");
+}
+
+/* 2. A clean, plain, well-hooked storyboard passes the gate */
+const goodBoard = normalizeStoryboard({
+  title: "Vì sao ty thể có DNA dạng vòng?",
+  learningObjectives: ["Giải thích DNA ty thể dạng vòng"],
+  references: [{ publisher: "NIH NHGRI", title: "Mitochondrial DNA", url: "https://www.genome.gov" }],
+  scenes: [
+    { start: 0, end: 12, title: "Hook",
+      narration: "Vì sao trong tế bào lại có một vòng DNA nhỏ nằm ngoài nhân? Đó là DNA của ty thể, nhà máy năng lượng của tế bào.",
+      visual: "Ty thể bóng ướt, vòng DNA phát sáng bên trong", labels: ["Ty thể · DNA dạng vòng"],
+      introduces: ["ty thể"] },
+    { start: 12, end: 26, title: "Cơ chế",
+      narration: "Tiếp theo, vòng DNA này mang hướng dẫn tạo một số protein qua cơ chế phiên mã, giống DNA trong nhân nhưng ngắn hơn nhiều.",
+      visual: "Vòng DNA ty thể cạnh nhiễm sắc thể trong nhân tế bào", labels: ["Nhiễm sắc thể", "Nhân tế bào"],
+      uses: ["ty thể"] },
+    { start: 26, end: 38, title: "Kết luận",
+      narration: "Tóm lại, ty thể giữ vòng DNA riêng vì tổ tiên của nó từng là vi khuẩn sống độc lập, nên tế bào có hai nơi lưu hướng dẫn.",
+      visual: "Ty thể và nhân tế bào cùng khung", labels: ["Ty thể"] },
+  ],
+});
+{
+  const r = reviewStoryboard(goodBoard, { phase: "pre" });
+  assert.notEqual(r.gate, "blocked", JSON.stringify(r.issues, null, 2));
+  assert.ok(r.domains.some((d) => d.id === "genetics"));
+  assert.equal(r.videoInspected, false);
+  pass("Clean storyboard is not blocked; pre-gate honestly reports video not inspected");
+}
+
+/* 3. Scientific/logic/visual/engagement failures block the gate */
+{
+  const bad = normalizeStoryboard({
+    title: "Thần dược chữa khỏi 100% ung thư, bác sĩ không muốn bạn biết",
+    scenes: [
+      { start: 0, end: 35, narration: "Xin chào, chào mừng các bạn. Thuốc này luôn chữa khỏi mọi trường hợp, hiệu quả 100% sau 3 ngày. Bệnh nhân tự uống 500 mg mỗi ngày, không cần đi khám.",
+        visual: "Chuỗi xoắn DNA", labels: ["Ty thể · DNA dạng vòng nhỏ"] },
+      { start: 35, end: 50, narration: "Cơ chế phosphoryl hóa ubiquitin apoptosis cytokine interleukin angiogenesis diễn ra qua PD-L1.",
+        visual: "", labels: [], uses: ["chạc sao chép"] },
+      { start: 50, end: 65, narration: "Cơ chế phosphoryl hóa ubiquitin apoptosis cytokine interleukin angiogenesis diễn ra qua PD-L1.",
+        visual: "Hình trừu tượng", labels: [] },
+    ],
+  });
+  const r = reviewStoryboard(bad, { phase: "pre" });
+  assert.equal(r.gate, "blocked");
+  const titles = r.issues.map((i) => i.title).join(" | ");
+  for (const needle of ["Clickbait", "tuyệt đối", "liều lượng", "nguy hiểm", "20 giây",
+                        "chưa được giải thích", "thuật ngữ khó", "trước khi giới thiệu", "lặp lại"]) {
+    assert.ok(titles.includes(needle), `missing finding: ${needle} in ${titles}`);
+  }
+  // structure named in label but narration/visual mismatch is flagged
+  assert.ok(r.issues.some((i) => i.category === "alignment"));
+  // every issue carries the full automated-revision payload
+  for (const i of r.issues) {
+    assert.ok(i.location && i.category && i.severity && i.explanation && i.correction && i.revisionPrompt);
+  }
+  assert.ok(r.scores.scientificAccuracy < 100 && r.scores.educationalQuality < 100);
+  pass("Blocked gate: clickbait/absolute/dose/unsafe/>20s/jargon/undefined/repetition/alignment findings with revision prompts");
+}
+
+/* 4. Vietnamese report contains every required section + honesty scope */
+{
+  const r = reviewStoryboard(goodBoard, { phase: "pre" });
+  const md = renderVietnameseReport(r);
+  for (const h of ["Đánh giá tổng thể", "Điểm theo hạng mục", "Lĩnh vực khoa học",
+                   "kiểm chứng khoa học", "logic, mạch kể", "độ chính xác hình ảnh",
+                   "chất lượng giáo dục", "Sửa bắt buộc", "Tham chiếu", "Khuyến nghị đăng bài",
+                   "CHƯA kiểm tra file video thật", "heuristic"]) {
+    assert.ok(md.includes(h), `report missing: ${h}`);
+  }
+  pass("Vietnamese QA report: all sections, heuristic disclaimer, honest inspection scope");
+}
+
+/* 5. SRT parsing + subtitle/script alignment */
+{
+  const cues = parseSrt("1\n00:00:00,000 --> 00:00:03,500\nVì sao ty thể có DNA?\n\n2\n00:00:03,500 --> 00:00:07,000\nVòng DNA nhỏ ngoài nhân.\n");
+  assert.equal(cues.length, 2);
+  assert.equal(cues[0].end, 3.5);
+  const board = scriptToScenes("Ty thể có DNA dạng vòng.\n\nNhân tế bào chứa nhiễm sắc thể.");
+  assert.equal(board.scenes.length, 2);
+  pass("SRT parsing and plain-script scene splitting");
+}
+
+/* 6. CLI pre/post end-to-end, incl. real keyframe extraction when ffmpeg exists */
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "science-qa-test-"));
+  try {
+    const sbPath = path.join(tmp, "storyboard.json");
+    fs.writeFileSync(sbPath, JSON.stringify({
+      title: goodBoard.title, learningObjectives: goodBoard.learningObjectives,
+      references: goodBoard.references,
+      scenes: goodBoard.scenes.map(({ index, id, ...s }) => s),
+    }));
+    const pre = await runScienceQa(["pre", "--storyboard", sbPath,
+      "--out", path.join(tmp, "qa-pre.md"), "--json", path.join(tmp, "qa-pre.json")]);
+    assert.equal(pre.exitCode, 0);
+    assert.ok(fs.readFileSync(path.join(tmp, "qa-pre.md"), "utf-8").includes("Báo cáo QA"));
+
+    const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { encoding: "utf-8" }).status === 0;
+    if (hasFfmpeg) {
+      const video = path.join(tmp, "final.mp4");
+      const gen = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi",
+        "-i", "testsrc=duration=38:size=360x640:rate=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", video],
+        { encoding: "utf-8" });
+      assert.equal(gen.status, 0, gen.stderr);
+      const srt = path.join(tmp, "captions.srt");
+      fs.writeFileSync(srt, goodBoard.scenes.map((s, i) =>
+        `${i + 1}\n00:00:${String(Math.floor(s.start)).padStart(2, "0")},000 --> 00:00:${String(Math.floor(s.end)).padStart(2, "0")},000\n${s.narration}\n`).join("\n"));
+      const post = await runScienceQa(["post", "--storyboard", sbPath, "--video", video,
+        "--srt", srt, "--keyframes-dir", path.join(tmp, "frames"),
+        "--out", path.join(tmp, "qa-post.md"), "--json", path.join(tmp, "qa-post.json")]);
+      assert.equal(post.result.videoInspected, true, "post gate must extract real keyframes");
+      assert.ok(fs.readdirSync(path.join(tmp, "frames")).length >= 3);
+      assert.ok(fs.readFileSync(path.join(tmp, "qa-post.md"), "utf-8").includes("ĐÃ trích"));
+    }
+    // blocked storyboard exits 2 through the real CLI entrypoint
+    const badPath = path.join(tmp, "bad.json");
+    fs.writeFileSync(badPath, JSON.stringify({ title: "Sốc: thần dược chữa khỏi 100%",
+      scenes: [{ start: 0, end: 30, narration: "Thuốc luôn chữa khỏi mọi trường hợp.", visual: "DNA", labels: [] }] }));
+    const cli = spawnSync(process.execPath,
+      [path.join(REPO_ROOT, "core/cli.mjs"), "qa", "pre", "--storyboard", badPath, "--out", path.join(tmp, "bad.md")],
+      { encoding: "utf-8" });
+    assert.equal(cli.status, 2, cli.stdout + cli.stderr);
+    pass("CLI pre/post gates, real keyframe extraction, blocked exit code 2 via explainer-video qa");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+console.log(`\n🎉 SCIENCE QA TESTS PASSED (${passed} groups)`);

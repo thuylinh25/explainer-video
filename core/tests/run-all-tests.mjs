@@ -10,6 +10,8 @@
  * 6. Dual-aspect (`16:9` & `9:16`) headless browser Readcheck QA across all 132 styles!
  * 7. Gallery & README broken-link / missing-asset verification.
  * 8. Repo-to-video CLI, custom payload and launch trailer verification.
+ * 9. Scientific & Educational QA gates (core/qa/): domain detection,
+ *    pre/post-generation review, Vietnamese report, blocked-gate exit code.
  */
 
 import assert from "node:assert/strict";
@@ -37,7 +39,7 @@ function pass(label) {
 }
 
 async function testCoreMotion() {
-  console.log("\n[1/8] Core Motion & Determinism Unit Tests");
+  console.log("\n[1/9] Core Motion & Determinism Unit Tests");
   assert.equal(clamp(1.5, 0, 1), 1);
   assert.equal(lerp(10, 20, 0.5), 15);
   assert.ok(Math.abs(spring(4.0) - 1.0) < 0.002, "Spring should settle to 1.0");
@@ -54,7 +56,7 @@ async function testCoreMotion() {
 }
 
 async function testStylesCatalogAndDeterminism() {
-  console.log("\n[2/8] Styles Catalog Schema & Static Determinism Audit");
+  console.log("\n[2/9] Styles Catalog Schema & Static Determinism Audit");
   const styles = loadAllStyles();
   assert.equal(styles.length, 132, `Expected 132 styles, found ${styles.length}`);
   const benchmarks = styles.filter((s) => s.benchmarkChannel);
@@ -94,7 +96,7 @@ async function testStylesCatalogAndDeterminism() {
 }
 
 async function testMcpServer() {
-  console.log("\n[3/8] Antigravity MCP Server & Studio UI Resource Handshake");
+  console.log("\n[3/9] Antigravity MCP Server & Studio UI Resource Handshake");
   const proc = spawn("node", [path.join(REPO_ROOT, "core/mcp/server.mjs")], {
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -150,7 +152,7 @@ async function testMcpServer() {
 }
 
 async function testPluginManifests() {
-  console.log("\n[4/8] Antigravity, Claude Code & Cursor Plugin Manifest Checks");
+  console.log("\n[4/9] Antigravity, Claude Code & Cursor Plugin Manifest Checks");
   const allowedTopFields = new Set([
     "name",
     "description",
@@ -203,7 +205,7 @@ async function testPluginManifests() {
 }
 
 async function testAudioPipeline() {
-  console.log("\n[5/8] Procedural Foley, Offline TTS & -14 LUFS Audio Mixer Checks");
+  console.log("\n[5/9] Procedural Foley, Offline TTS & -14 LUFS Audio Mixer Checks");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-audio-test-"));
   const pyBin = resolvePythonBin();
   try {
@@ -261,7 +263,7 @@ async function testAudioPipeline() {
 }
 
 async function testAllStylesReadcheck(styles) {
-  console.log(`\n[6/8] Dual-Aspect (16:9 & 9:16) Headless Readcheck QA Across All ${styles.length} Styles`);
+  console.log(`\n[6/9] Dual-Aspect (16:9 & 9:16) Headless Readcheck QA Across All ${styles.length} Styles`);
   const browser = await launchHeadlessBrowser();
   const failures = [];
   try {
@@ -304,7 +306,7 @@ async function testAllStylesReadcheck(styles) {
 }
 
 async function testDocsAndReadmes(styles) {
-  console.log("\n[7/8] 9-Language Gallery, SEO Assets & 10-File README Integrity Checks");
+  console.log("\n[7/9] 9-Language Gallery, SEO Assets & 10-File README Integrity Checks");
   const styleIds = new Set(styles.map((s) => s.id));
   assert.equal(LOCALES.length, 9);
   for (const { code } of LOCALES) {
@@ -432,7 +434,7 @@ async function testDocsAndReadmes(styles) {
 }
 
 async function testRepoCliAndTrailer() {
-  console.log("\n[8/8] Instant Repo-to-Video CLI & Official Sizzle Trailer Checks");
+  console.log("\n[8/9] Instant Repo-to-Video CLI & Official Sizzle Trailer Checks");
   const listOut = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/cli.mjs"), "list"], { encoding: "utf-8" });
   assert.ok(listOut.includes("132 Deterministic Templates"), "CLI list should report 132 templates");
   assert.ok(listOut.includes("100+ YouTube 3D & animation styles"), "CLI list should include YouTube styles");
@@ -464,6 +466,14 @@ async function testRepoCliAndTrailer() {
   pass("npx repo-to-video CLI, custom payload QA, and 16:9 master sizzle trailer verified");
 }
 
+async function testScienceQa() {
+  console.log("\n[9/9] Scientific & Educational QA Gates (core/qa/)");
+  execFileSync(process.execPath, [path.join(REPO_ROOT, "core/tests/science-qa.test.mjs")], {
+    stdio: "inherit",
+  });
+  pass("Science QA: domains, pre/post gates, Vietnamese report, blocked exit code");
+}
+
 async function main() {
   await testCoreMotion();
   const styles = await testStylesCatalogAndDeterminism();
@@ -473,7 +483,8 @@ async function main() {
   await testAllStylesReadcheck(styles);
   await testDocsAndReadmes(styles);
   await testRepoCliAndTrailer();
-  console.log(`\n🎉 ALL ${passedCount}/8 TEST SUITES PASSED CLEANLY!`);
+  await testScienceQa();
+  console.log(`\n🎉 ALL ${passedCount}/9 TEST SUITES PASSED CLEANLY!`);
 }
 
 main().catch((err) => {

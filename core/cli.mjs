@@ -57,6 +57,8 @@ function printHelp() {
     npx explainer-video list                            List all ${styles.length} deterministic templates (${groupByStation(styles).length} categories)
     npx explainer-video render <style-id> --out a.mp4   Render any of the ${styles.length} templates or custom HTML
     npx explainer-video studio [--port 4173]            Launch local interactive gallery & live stage
+    npx explainer-video qa pre --storyboard sb.json     Scientific & Educational QA gate (before render)
+    npx explainer-video qa post --storyboard sb.json --video out/final.mp4 --srt out/captions.srt
     npx explainer-video trailer                         Render the 24s 128-BPM flagship sizzle trailer
 
   OPTIONS:
@@ -151,6 +153,12 @@ async function main() {
   if (sub === "studio" || sub === "serve" || sub === "preview") {
     await runStudio(args.slice(1));
     return;
+  }
+
+  if (sub === "qa" || sub === "science-qa") {
+    const { runScienceQa } = await import("./qa/science-qa.mjs");
+    const { exitCode } = await runScienceQa(args.slice(1));
+    process.exit(exitCode);
   }
 
   if (sub === "trailer") {

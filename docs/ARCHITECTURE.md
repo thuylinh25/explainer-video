@@ -19,9 +19,52 @@ Script / Topic / Audio
    │       ├─ `synth_audio.py`: 14 procedural Foley SFX + 6 ambient BGM beds (48kHz stereo NumPy/SciPy)
    │       └─ `mix_master.py`: Sidechain voice ducking (-9 dB) + FFmpeg EBU R128 (`-14 LUFS`)
    │
-   └──► 4. Deterministic Frame Capture (`core/render/render-video.mjs`)
-           └─ Headless Chrome (`playwright-core`) `seekTo(i / fps)` ──► FFmpeg H.264 MP4 + Animated WebP + Poster
+   ├──► 4. Deterministic Frame Capture (`core/render/render-video.mjs`)
+   │       └─ Headless Chrome (`playwright-core`) `seekTo(i / fps)` ──► FFmpeg H.264 MP4 + Animated WebP + Poster
+   │
+   └──► 5. Scientific & Educational QA (`core/qa/`)
+           ├─ Pre-generation gate: script/storyboard review before render
+           ├─ Post-generation gate: ffprobe + keyframe extraction from the real MP4,
+           │  subtitle-vs-script alignment, scene-timing verification
+           └─ Vietnamese QA report + JSON; blocked gate exits 2
 ```
+
+## Scientific & Educational QA (`core/qa/`)
+
+Integrated into the single `explainer-video` skill — not a separate skill.
+Priorities rank **equal**: scientific accuracy = plain comprehensibility =
+hook/pacing/curiosity retention, never via misleading clickbait.
+
+- `domains.mjs` — detects medicine, human anatomy, biology, genetics,
+  physics, chemistry, astronomy and Earth science; lists authoritative
+  source *venues* to consult per domain. Venues are not citations; claims
+  are verified only against real retrieved sources recorded as references.
+  Citations are never fabricated.
+- `review.mjs` — deterministic, zero-dependency review engine: unsupported
+  or absolute claims, medical-safety flags, undefined terminology, broken
+  cause-effect chains, concept-used-before-introduced, scene continuity and
+  repetition, visual-vs-narration alignment (named structures must be shown
+  and labeled), illustration duration ≤20s, educational load, hook quality,
+  jargon density, clickbait patterns and unanswered opening questions.
+  Six heuristic dimension scores (scientific accuracy, logical consistency,
+  content continuity, visual accuracy, narration alignment, educational
+  quality) — heuristics only, never proof of correctness. Any critical/major
+  finding blocks automatic approval.
+- `report.mjs` — Vietnamese QA report: overall assessment, category scores,
+  scientific/logic/continuity/visual/educational findings, required
+  corrections, recorded references, publication recommendation. Every issue
+  carries scene/timestamp, category, severity, explanation, scientific
+  correction, suggested replacement and a ready-to-use Muse revision prompt.
+- `science-qa.mjs` — CLI (`pre` / `post`, also `explainer-video qa …` and
+  `npm run qa`). Post mode ffprobes the real video and extracts keyframes at
+  scene midpoints; the report states its actual inspection scope and never
+  claims video inspection when only script/storyboard/subtitles were seen.
+
+Workflow: storyboard (full duration, ≤20s per illustration) → `qa pre` →
+fix blocked findings → author scenes → dual-aspect readcheck → render →
+`qa post` on the final MP4 + SRT → inspect extracted keyframes at real
+viewing size → deliver with the QA verdict. Playbook:
+`skills/explainer-video/references/scientific-qa.md`.
 
 ---
 
@@ -68,4 +111,9 @@ node core/build-film.mjs vox-halftone --out out/vox-demo.mp4 --webp out/vox.webp
 
 # 4. Run the full repository test & QA suite
 npm test
+
+# 5. Scientific & Educational QA gates (science/education videos)
+node core/qa/science-qa.mjs pre --storyboard storyboard.json --out qa-pre.md
+node core/qa/science-qa.mjs post --storyboard storyboard.json --video out/final.mp4 --srt out/captions.srt --out qa-post.md
+npm run test:qa
 ```
