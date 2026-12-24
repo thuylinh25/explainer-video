@@ -48,6 +48,8 @@ export function printQaHelp() {
     --srt <file.srt>          Subtitles to compare against the script (post)
     --keyframes-dir <dir>     Where to extract/inspect keyframes (post)
     --max-scene-seconds <n>   Max seconds per illustration (default 20; 0 disables)
+    --mode <shorts|long-form> Production mode gate: Shorts 35-55s, long-form 300-480s
+                              (or declare "mode" in storyboard.json)
     --out <file.md>           Vietnamese QA report path (default: stdout)
     --json <file.json>        Machine-readable QA result path
     --no-fail                 Exit 0 even when the quality gate is blocked
@@ -112,6 +114,7 @@ export async function runScienceQa(argv) {
   const keyframesDir = getOpt(args, "--keyframes-dir");
   const maxSceneSeconds = Number(getOpt(args, "--max-scene-seconds", "20"));
   const noFail = args.includes("--no-fail");
+  const mode = getOpt(args, "--mode");
 
   let board;
   if (storyboardPath) {
@@ -165,6 +168,7 @@ export async function runScienceQa(argv) {
 
   const result = reviewStoryboard(board, {
     phase,
+    mode,
     maxSceneSeconds: Number.isFinite(maxSceneSeconds) ? maxSceneSeconds : 20,
     subtitleCues,
     videoMeta,

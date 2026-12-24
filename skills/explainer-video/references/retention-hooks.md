@@ -20,3 +20,12 @@ Never put a wall of bullet points on screen. Convert every paragraph into one of
 | System / Hardware Layers | `drawIsoPrism` 2.5D stack or Three.js exploded vertical layers |
 | Software / CLI Workflow | `drawWindowChrome` with typewriter code/terminal & cursor zoom |
 | Probability / Compounding | Deterministic `createRng` 120-dot simulation sorting into buckets |
+
+## 3. Science Shorts Hooks (1–3s, 35–55s mode)
+See `production-modes.md` §2 for the full contract. Science-specific forms:
+- **Paradox**: organ/system behaves opposite to intuition ("Gan không đau…").
+- **Myth correction**: common belief on screen, false word struck, mechanism shown.
+- **Consequence first**: end state (edema, stone, metastasis) then rewind the causal chain.
+- **Scale made physical**: sourced number as a physical object/bar, never a bare stat slide.
+Hook promise = title = conclusion payoff. Banned: greetings, "Bạn có biết…",
+"Hãy cùng khám phá", shock/secret/miracle wording, promises beyond evidence.

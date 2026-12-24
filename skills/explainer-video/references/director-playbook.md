@@ -57,3 +57,18 @@ Before delivering any video to the user:
 | Tension buildup before reveal | `riser` | `0.65 – 0.75` |
 
 Pair the Foley cues with one of the 6 procedural BGM beds (`editorial_pulse`, `minimal_pad`, `cyber_grid`, `docu_drone`, `bento_warm`, `finance_drive`). `mix_master.py` automatically ducks the BGM by `-9 dB` whenever narrator speech is active and normalizes the master to **`-14 LUFS`**.
+
+---
+
+## 3. Continuity, Meaningful Motion & Sync (production modes)
+
+Full contract: `production-modes.md`. Lock a continuity bible (subject,
+environment, lighting, palette, camera, typography) before scene 1 and reuse
+it verbatim; change angle/crop deliberately, never subject identity or light
+direction. Animation must demonstrate the mechanism (flow, binding, blockage,
+growth) — motion implying a false mechanism is redesigned or labeled
+schematic/not-to-scale. Camera reveals scale or follows the causal agent;
+earned holds on payoff; no aimless float. Each scene's `syncCue` (exact
+narration phrase) triggers its visual/label change within ±0.5s, timeline from
+real audio. Shorts (35–55s): focal change every 2–4s, one question. Long-form
+(5–8 min): chapters with sub-question + re-hook + hand-off line.

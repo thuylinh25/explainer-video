@@ -164,4 +164,50 @@ const goodBoard = normalizeStoryboard({
   }
 }
 
+
+/* 7. Production modes: Shorts 35-55s / long-form 5-8min, hook, continuity,
+ *    originality, anti-generic, sync cues, final review */
+{
+  const shorts = normalizeStoryboard({
+    mode: "shorts", title: "Vì sao gan không đau?",
+    hook: { text: "Gan không đau, vì sao bệnh bị phát hiện muộn?", visual: "Gan bóng ướt", payoffScene: 3 },
+    continuity: { subject: "same liver", environment: "teal void", lighting: "warm key upper-left" },
+    originality: { contribution: "Đối chứng gan lành/tổn thương", analogy: "Nhà máy lọc không chuông báo" },
+    references: [{ publisher: "NIDDK", title: "Liver Disease", url: "https://www.niddk.nih.gov" }],
+    scenes: [
+      { start: 0, end: 8, narration: "Vì sao gan bệnh mà không đau? Gan gần như không có dây thần kinh đau bên trong.",
+        visual: "Gan bóng ướt, không thấy dây thần kinh đau bên trong", labels: ["Gan"], syncCue: "không có dây thần kinh đau" },
+      { start: 8, end: 26, narration: "Tiếp theo, tế bào gan tổn thương âm thầm qua cơ chế viêm, nên xét nghiệm mới phát hiện sớm.",
+        visual: "Cận cảnh tế bào gan tổn thương", labels: ["Gan"], syncCue: "tế bào gan tổn thương" },
+      { start: 26, end: 45, narration: "Tóm lại, gan không đau nên bệnh dễ bị phát hiện muộn; hãy đi khám khi có dấu hiệu bất thường, không thay thế tư vấn y tế.",
+        visual: "Gan và bác sĩ đối chứng", labels: ["Gan"], syncCue: "gan không đau" },
+    ],
+  });
+  const ok = reviewStoryboard(shorts, { phase: "pre" });
+  assert.equal(ok.mode, "shorts");
+  assert.notEqual(ok.gate, "blocked", JSON.stringify(ok.issues, null, 2));
+
+  const badShorts = normalizeStoryboard({ mode: "shorts", title: "Gan",
+    scenes: [{ start: 0, end: 90, narration: "Bạn có biết gan lọc máu?", visual: "Gan" },
+             { start: 90, end: 100, narration: "Gan lọc máu mỗi ngày.", visual: "Gan" }] });
+  const bad = reviewStoryboard(badShorts, { phase: "post" });
+  const titles = bad.issues.map((i) => i.title).join(" | ");
+  for (const needle of ["ngoài khung Shorts", "hook 1–3 giây", "continuity bible",
+                        "giá trị giáo dục gốc", "hàng loạt", "syncCue", "nguyên một minh họa", "final review"]) {
+    assert.ok(titles.includes(needle), `missing mode finding: ${needle} in ${titles}`);
+  }
+  assert.equal(bad.gate, "blocked");
+
+  const longBad = reviewStoryboard(normalizeStoryboard({ mode: "long-form", title: "Gan",
+    scenes: [{ start: 0, end: 60, narration: "Vì sao gan quan trọng?", visual: "Gan" }] }), { phase: "pre" });
+  assert.ok(longBad.issues.some((i) => i.title.includes("ngoài khung Long-form")));
+  assert.ok(longBad.issues.some((i) => i.title.includes("chương")));
+
+  // legacy storyboard without mode keeps old behaviour (no duration gate)
+  const legacy = reviewStoryboard(goodBoard, { phase: "pre" });
+  assert.equal(legacy.mode, null);
+  assert.ok(!legacy.issues.some((i) => i.title.includes("ngoài khung")));
+  pass("Production modes: Shorts/long-form duration, hook, continuity, originality, anti-generic, sync, final review; legacy unaffected");
+}
+
 console.log(`\n🎉 SCIENCE QA TESTS PASSED (${passed} groups)`);

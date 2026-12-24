@@ -19,6 +19,8 @@ const CATEGORY_VI = {
   visual: "Hình ảnh",
   alignment: "Khớp lời–hình–phụ đề",
   educational: "Giáo dục",
+  retention: "Giữ chân/hook",
+  originality: "Tính gốc/chống mẫu hàng loạt",
 };
 const GATE_VI = {
   blocked: "⛔ CHẶN DUYỆT (blocked)",
@@ -47,6 +49,7 @@ export function renderVietnameseReport(result, meta = {}) {
   out.push("");
   out.push(`- **Giai đoạn:** ${result.phase === "post" ? "Sau render (post-generation)" : "Trước render (pre-generation)"}`);
   out.push(`- **Số cảnh review:** ${result.sceneCount}`);
+  if (result.mode) out.push(`- **Chế độ sản xuất:** ${result.mode === "shorts" ? "Shorts (35–55 giây)" : "Long-form (5–8 phút)"}`);
   out.push(`- **Phạm vi kiểm tra thực tế:** ${result.inspectionScope}`);
   out.push(
     result.videoInspected
@@ -104,7 +107,7 @@ export function renderVietnameseReport(result, meta = {}) {
     ["## 4. Phát hiện kiểm chứng khoa học & an toàn", byCat(["scientific", "safety"])],
     ["## 5. Phát hiện logic, mạch kể & liên tục cảnh", byCat(["logic", "continuity"])],
     ["## 6. Phát hiện độ chính xác hình ảnh & khớp lời đọc", byCat(["visual", "alignment"])],
-    ["## 7. Phát hiện chất lượng giáo dục", byCat(["educational"])],
+    ["## 7. Phát hiện chất lượng giáo dục, hook/giữ chân & tính gốc", byCat(["educational", "retention", "originality"])],
   ];
   for (const [heading, list] of sections) {
     out.push(heading);
@@ -143,7 +146,9 @@ export function renderVietnameseReport(result, meta = {}) {
   out.push(
     "Trước khi đăng vẫn bắt buộc: (1) đối chiếu từng khẳng định/số liệu với nguồn thẩm quyền và ghi tham chiếu thật; " +
       "(2) xem khung hình trích từ file cuối ở kích thước thật, kiểm nhãn chạm đúng cấu trúc và phụ đề nguyên văn; " +
-      "(3) chạy readcheck hai tỉ lệ khung hình; (4) ffprobe kiểm chứng file giao."
+      "(3) chạy readcheck hai tỉ lệ khung hình; (4) ffprobe kiểm chứng file giao; " +
+      "(5) final review trước export (hook đã trả lời, continuity, sync cue, bìa vùng an toàn). " +
+      "Đạt QA không bảo đảm đủ điều kiện kiếm tiền YouTube — quyết định thuộc về YouTube theo từng trường hợp."
   );
   out.push("");
   return out.join("\n");

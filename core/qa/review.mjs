@@ -32,6 +32,8 @@ const CATEGORY_DIMENSION = {
   visual: "visualAccuracy",
   alignment: "narrationAlignment",
   educational: "educationalQuality",
+  retention: "educationalQuality",
+  originality: "educationalQuality",
 };
 
 const SEVERITY_DEDUCTION = { critical: 25, major: 12, minor: 5, info: 1 };
@@ -108,16 +110,35 @@ export function normalizeStoryboard(input) {
     introduces: arr(s.introduces || s.newConcepts),
     uses: arr(s.uses || s.concepts),
     transition: String(s.transition || "").trim(),
+    syncCue: String(s.syncCue || s.sync || "").trim(),
+    chapter: String(s.chapter || "").trim(),
     references: arr(s.references || s.sources),
   }));
+  const obj = !Array.isArray(input) && input ? input : {};
   return {
-    title: (!Array.isArray(input) && input.title) || "",
-    learningObjectives: arr(!Array.isArray(input) && (input.learningObjectives || input.objectives)),
+    title: obj.title || "",
+    mode: normalizeMode(obj.mode || obj.format),
+    hook: obj.hook || null,
+    continuity: obj.continuity || null,
+    originality: obj.originality || null,
+    chapters: arr(obj.chapters),
+    finalReview: obj.finalReview || null,
+    learningObjectives: arr(obj.learningObjectives || obj.objectives),
     scenes,
-    references: arr(!Array.isArray(input) && input.references),
+    references: arr(obj.references),
   };
 }
 
+export const PRODUCTION_MODES = {
+  shorts: { labelVi: "Shorts", minSec: 35, maxSec: 55 },
+  "long-form": { labelVi: "Long-form", minSec: 300, maxSec: 480 },
+};
+export function normalizeMode(m) {
+  const k = String(m || "").toLowerCase().replace(/[ _]/g, "-");
+  if (["shorts", "short", "reel", "reels"].includes(k)) return "shorts";
+  if (["long-form", "longform", "long", "horizontal"].includes(k)) return "long-form";
+  return null;
+}
 function numOrNull(v) {
   const n = Number(v);
   return v == null || v === "" || !Number.isFinite(n) ? null : n;
@@ -205,6 +226,11 @@ const JARGON = [
   "phosphoryl hóa", "ubiquitin", "apoptosis", "cytokine", "interleukin", "angiogenesis",
   "epigenetic", "methyl hóa", "transposon", "telomere", "ribonucleoprotein",
   "phosphorylation", "ubiquitination", "cytokines", "epigenetics", "methylation",
+];
+const GENERIC_PATTERNS = [
+  "bạn có biết", "trong thế giới ngày nay", "hãy cùng khám phá", "điều thú vị là",
+  "không chỉ vậy mà còn", "chắc hẳn ai cũng", "did you know", "in today's world",
+  "let's dive in", "without further ado", "game changer", "unlock the secrets",
 ];
 const MISLEADING_MOTION = [
   "bay xuyên qua", "xuyên qua tường", "dịch chuyển tức thời", "teleport",
@@ -627,6 +653,100 @@ export function reviewStoryboard(board, options = {}) {
     }
   }
 
+
+  /* --- production mode, hook, continuity, originality, final review ---
+   * SHORTS 35-55s / LONG-FORM 300-480s (production-modes.md). Mode comes
+   * from storyboard.mode or options.mode; undeclared mode keeps legacy
+   * behaviour (no duration gate) so existing Sciencepedia reels still pass. */
+  const mode = normalizeMode(options.mode) || board.mode || null;
+  const plannedDuration = scenes.length ? Math.max(...scenes.map((x) => x.end || 0)) : 0;
+  if (mode && PRODUCTION_MODES[mode]) {
+    const { labelVi, minSec, maxSec } = PRODUCTION_MODES[mode];
+    const dur = options.videoMeta?.durationSec || plannedDuration;
+    if (dur && (dur < minSec || dur > maxSec)) {
+      issues.push(makeIssue({ category: "retention", severity: "major",
+        title: `Thời lượng ${dur.toFixed(1)} giây ngoài khung ${labelVi} (${minSec}–${maxSec} giây)`,
+        explanation: `Chế độ ${labelVi} yêu cầu ${minSec}–${maxSec} giây; bản hiện tại ${dur.toFixed(1)} giây.`,
+        correction: mode === "shorts"
+          ? "Cắt nhánh phụ/viết lại súc tích về 35–55 giây, không tăng tốc giọng; chủ đề quá rộng thì tách series hoặc chuyển long-form."
+          : "Bổ sung cơ chế/bằng chứng/giới hạn theo chương để đạt 5–8 phút, hoặc chuyển xuống Shorts nếu chỉ có một câu hỏi." }));
+    }
+    if (mode === "long-form" && !(board.chapters || []).length && !scenes.some((x) => x.chapter)) {
+      issues.push(makeIssue({ category: "continuity", severity: "major",
+        title: "Long-form chưa khai báo chương (chapters)",
+        explanation: "Video 5–8 phút cần chương có câu hỏi phụ và cầu nối, không phải một mạch phẳng.",
+        correction: "Khai báo chapters[] (title/start/question) hoặc chapter cho từng cảnh, mỗi chương một bước nhân quả." }));
+    }
+    if (mode === "shorts" && scenes.length > 8) {
+      issues.push(makeIssue({ category: "retention", severity: "minor",
+        title: `Shorts có ${scenes.length} cảnh — nhịp có thể quá vụn`,
+        explanation: "Shorts 35–55 giây thường 4–8 cảnh/beat; quá nhiều cảnh làm loãng một câu hỏi cốt lõi.",
+        correction: "Gộp beat phụ, giữ một câu hỏi khoa học duy nhất và payoff rõ ở cuối." }));
+    }
+  }
+  if (scenes.length && (mode || board.hook)) {
+    const first = scenes[0];
+    if (!board.hook || !(board.hook.text || board.hook.visual)) {
+      issues.push(makeIssue({ scene: first, category: "retention", severity: "major",
+        title: "Chưa khai báo hook 1–3 giây",
+        explanation: "Storyboard không ghi hook {text, visual, payoffScene}; không kiểm chứng được mở đầu giữ chân.",
+        correction: "Khai báo hook nghịch lý/câu hỏi cơ chế thấy ngay khung đầu, trả lời ở kết luận; không chào hỏi, không clickbait." }));
+    } else if (first.start != null && first.start > 3) {
+      issues.push(makeIssue({ scene: first, category: "retention", severity: "major",
+        title: `Hook bắt đầu muộn (${first.start.toFixed(1)} giây > 3 giây)`,
+        explanation: "Hook phải nằm trong 1–3 giây đầu, khung đầu đã rõ chủ thể + câu hỏi.",
+        correction: "Đưa nghịch lý/câu hỏi lên khung đầu; bỏ màn mở đầu chào hỏi/logo." }));
+    }
+  }
+  if (scenes.length > 1 && mode && !board.continuity) {
+    issues.push(makeIssue({ category: "visual", severity: "major",
+      title: "Chưa có continuity bible (chủ thể/môi trường/ánh sáng/bảng màu)",
+      explanation: "Không khóa nhận diện hình giữa các cảnh thì chủ thể, môi trường và ánh sáng dễ trôi lệch.",
+      correction: "Khai báo continuity {subject, environment, lighting, palette, camera, typography} và dùng nguyên văn mọi cảnh." }));
+  }
+  if (scenes.length && mode && !board.originality) {
+    issues.push(makeIssue({ category: "originality", severity: "major",
+      title: "Chưa khai báo giá trị giáo dục gốc (originality)",
+      explanation: "Chưa nêu đóng góp riêng của video (ẩn dụ đúng cơ chế, ví dụ, đối chứng, sửa hiểu lầm) — dễ thành nội dung mẫu hàng loạt.",
+      correction: "Khai báo originality {contribution, analogy, notReused} và bảo đảm thân bài thật sự giao đóng góp đó." }));
+  }
+  // generic / mass-produced AI patterns + repeated visuals
+  scenes.forEach((scene) => {
+    const hit = GENERIC_PATTERNS.find((g) => normText(scene.narration).includes(g));
+    if (hit) {
+      issues.push(makeIssue({ scene, category: "originality", severity: "minor",
+        title: `Cụm mẫu chung chung kiểu AI hàng loạt ("${hit}")`,
+        explanation: "Cụm mở đầu/chuyển ý có sẵn làm video nghe như nội dung sản xuất hàng loạt.",
+        correction: "Thay bằng nghịch lý/câu hỏi cụ thể của đúng chủ đề này." }));
+    }
+    if (mode && scene.narration && !scene.syncCue) {
+      issues.push(makeIssue({ scene, category: "alignment", severity: "minor",
+        title: "Cảnh chưa khai báo syncCue khớp lời–hình",
+        explanation: "Chưa ghi cụm lời đọc kích hoạt đổi hình/nhãn; khó kiểm chứng đồng bộ ±0,5 giây.",
+        correction: "Ghi syncCue là nguyên văn cụm lời đọc mà hình/nhãn phải xuất hiện theo." }));
+    } else if (scene.syncCue && !normText(scene.narration).includes(normText(scene.syncCue))) {
+      issues.push(makeIssue({ scene, category: "alignment", severity: "major",
+        title: "syncCue không xuất hiện trong lời đọc của cảnh",
+        explanation: `syncCue "${scene.syncCue}" không khớp narration; hình sẽ đổi sai mốc lời.`,
+        correction: "Sửa syncCue thành nguyên văn cụm trong lời đọc, căn theo audio thật." }));
+    }
+  });
+  for (let i = 1; i < scenes.length; i++) {
+    const a = normText(scenes[i - 1].visual), b = normText(scenes[i].visual);
+    if (a && b && a === b) {
+      issues.push(makeIssue({ scene: scenes[i], category: "visual", severity: "major",
+        title: "Hai cảnh liên tiếp dùng nguyên một minh họa",
+        explanation: "Hình lặp nguyên văn giữa hai cảnh là dấu hiệu nội dung mẫu/thiếu tiến triển hình ảnh.",
+        correction: "Đổi góc/crop/zoom có chủ đích hoặc minh họa bước cơ chế tiếp theo, giữ continuity bible." }));
+    }
+  }
+  if (phase === "post" && mode && !board.finalReview) {
+    issues.push(makeIssue({ category: "educational", severity: "minor",
+      title: "Chưa ghi final review trước export",
+      explanation: "Chưa có finalReview {reviewer, date, checks} xác nhận hook/khoa học/liên tục/sync/phụ đề/bìa trên file thật.",
+      correction: "Làm vòng review cuối trên file thật và ghi finalReview trước khi export/đăng." }));
+  }
+
   /* --- scores + gate --- */
   const scores = {};
   for (const d of DIMENSIONS) scores[d.id] = 100;
@@ -644,6 +764,7 @@ export function reviewStoryboard(board, options = {}) {
 
   return {
     phase,
+    mode,
     title: board.title || "",
     sceneCount: scenes.length,
     domains: domains.map((d) => ({

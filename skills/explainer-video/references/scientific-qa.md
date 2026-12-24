@@ -21,6 +21,18 @@ camera dolly/lia vòng cung nhìn thấy rõ, phụ đề nguyên văn đồng b
 toàn Reel, giọng gốc ~130 Hz và phát âm khóa ở mục 4. Chi tiết đầy đủ:
 `references/sciencepedia-lessons.md`, mục “ROLE MODEL VIDEO MỚI — DNA v6”.
 
+**Role model video dài (Linh chốt 2026-12-22):** mẫu chuẩn long-form là
+**“Hàng Tỷ Tế Bào Máu Được Tạo Ra Mỗi Ngày Như Thế Nào? Khám Phá Tủy Xương
+3D” bản đã sửa** (`out/bone-marrow-longform-16x9-final-fixed.mp4`,
+1920×1080, 387,90 giây, 39 cảnh/8 chương). QA long-form phải chặn: hình
+chương lặp cắt/lật cho nhiều cảnh thay vì minh họa riêng từng cảnh; thanh
+đen/chữ HOOK/tên chương/bộ đếm cảnh phía trên; nhãn lệch cue lời đọc hoặc
+điểm neo không chạm đúng cấu trúc được gọi tên trong chính hình của cảnh
+(đặc biệt một điểm neo cố định dùng chung nhiều cảnh); camera rung lắc/
+nhấp nháy. Bắt buộc trích và xem khung giữa **mọi cảnh** trên file cuối, ghi
+label audit; DNA v6 vẫn là role model reel dọc. Chi tiết:
+`references/sciencepedia-lessons.md`, mục “ROLE MODEL VIDEO DÀI”.
+
 **Giới hạn thời lượng reel (Linh chốt 2026-12-22):** reel/Shorts dọc
 Sciencepedia phải ngắn gọn, súc tích và **dưới 3 phút (<180 giây)**. Một reel
 chỉ trả lời một câu hỏi/cơ chế cốt lõi; chủ đề quá rộng phải tách thành
@@ -41,9 +53,17 @@ node "$EXPLAINER_ROOT/core/qa/science-qa.mjs" pre \
 node "$EXPLAINER_ROOT/core/qa/science-qa.mjs" pre --script narration.txt --out qa-pre.md
 ```
 
-Storyboard JSON: `{ title, learningObjectives[], references[], scenes[] }`,
-mỗi cảnh `{ title, start, end, narration, visual, labels[], introduces[],
-uses[], transition, references[] }`. Mockup phải phủ toàn bộ thời lượng,
+Storyboard JSON: `{ title, mode, hook, continuity, originality, chapters[],
+learningObjectives[], references[], scenes[] }`, mỗi cảnh `{ title, start,
+end, narration, visual, labels[], introduces[], uses[], transition, syncCue,
+chapter, references[] }`. Chế độ sản xuất (`production-modes.md`): SHORTS
+35–55 giây một câu hỏi, LONG-FORM 5–8 phút có chương; khai báo `mode` trong
+storyboard hoặc `--mode shorts|long-form` — QA chặn thời lượng ngoài khung,
+thiếu hook 1–3 giây, thiếu continuity bible/originality, cụm mẫu AI hàng
+loạt, minh họa lặp nguyên văn, syncCue lệch lời đọc, long-form thiếu chương
+và post thiếu final review. Storyboard cũ không khai báo mode giữ hành vi cũ
+(không cổng thời lượng mode) để reel Sciencepedia <180 giây đã hẹn không bị
+chặn ngược. Đạt QA không bảo đảm đủ điều kiện kiếm tiền YouTube. Mockup phải phủ toàn bộ thời lượng,
 mỗi minh họa ≤20 giây, ghi khoảng thời gian từng cảnh; gửi từng khung lớn
 riêng lẻ để duyệt, không gửi contact sheet nhỏ.
 
