@@ -48,6 +48,8 @@
     "test": "node core/tests/run-all-tests.mjs",
     "qa": "node core/qa/science-qa.mjs",
     "test:qa": "node core/tests/science-qa.test.mjs"
+    "test:thumbnails": "node --test skills/explainer-video/scripts/thumbnail.test.mjs",
+    "test": "node core/tests/run-all-tests.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0",

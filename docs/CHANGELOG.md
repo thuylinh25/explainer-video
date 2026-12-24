@@ -4,6 +4,10 @@
 
 ### Added
 - **Scientific & Educational QA system integrated into the single `explainer-video` skill** (`core/qa/`, playbook `skills/explainer-video/references/scientific-qa.md`): pre-generation gate on script/storyboard and post-generation gate on the real MP4 (ffprobe + keyframe extraction + subtitle alignment). Domain detection for medicine, human anatomy, biology, genetics, physics, chemistry, astronomy and Earth science with authoritative source venues (never fabricated citations). Reviews scientific accuracy, logical consistency, content continuity, visual accuracy, narration alignment and educational quality — with plain comprehensibility and hook/pacing/curiosity retention ranking equal to accuracy, and misleading clickbait blocked. Vietnamese QA report with per-issue scene/timestamp, severity, correction, replacement content and ready-to-use Muse revision prompts; critical/major findings block automatic approval (exit code 2). Exposed as `explainer-video qa pre|post`, `npm run qa`, `npm run test:qa`, and suite 9/9 of `npm test`. Existing workflows, templates and output formats unchanged.
+## Unreleased
+
+- Browse 132 thumbnails from the video gallery. Open a full-size example, adapt one of 22 compositions to a new subject, or typeset an image locally in landscape or portrait.
+- Use the [thumbnail workflow](../skills/explainer-video/references/thumbnails.md) to prepare five headline options, clean artwork briefs and editable exports. Ten examples include 17 text-free illustrations.
 
 ## [1.0.0] - 2026-12-04
 
