@@ -243,3 +243,33 @@ Nguồn: `out/blood-cancer-types-role-model/render.py` (bản hook-comment VtMtL
 - Viết tắt dễ nhầm hình: MRD (bệnh tồn dư tối thiểu) ≠ MRI (máy chụp cộng hưởng từ) — cấm plate máy MRI cho MRD.
 - Role model cũng phải audit theo chuẩn mới: Tập 3 role model neo tâm khung 88/89 cảnh, hộp phụ đề cố định — role model không miễn trừ, chuẩn mới áp cho tập sau và rà lại tập cũ.
 - Nhãn gộp "A · B · C" một neo là lỗi; tách nhãn/neo, nhãn hiện đúng lúc đọc và giữ đủ lâu để đọc.
+
+## Bài học 26/12/2026 chiều — cấm pipeline mới không QA gate (Linh: “Những lỗi này chưa lưu trong skill à, tại sao vẫn mắc”, “Tại sao pipeline mới không áp dụng”)
+
+### Nguyên nhân gốc: bài học đã lưu nhưng pipeline sửa vội không dùng renderer role model, QA không chặn trước đăng
+- Tập 2 v6 / Tập 5 v5 render sửa vội bằng pipeline mới (`published-fix-2026-12-26/common.py`): encode segment `preset ultrafast, crf23, maxrate 800k, bufsize 1200k`, ép keyframe cả khung 0 lẫn khung 5, warpAffine `INTER_LINEAR` từ nguồn 2048×1152 **không supersample**, neo theo plate dùng lại cho mọi nhãn. Đây là hồi quy trực tiếp so với chuẩn đã ghi, không phải lỗi chưa biết.
+- Hậu quả đo được Tập 2 v6: độ nét nền (Laplacian, tỉ lệ so khung giữa cảnh, trung vị 20 chuyển cảnh) **+0,25s còn 0,114** (v5: 0,801), **+0,42s còn 0,276** (v5: 0,794), +1,00s 0,575 — mờ/vỡ khối ngay sau crossfade, hồi dần tới ~2 giây; 11 event đầu cảnh vỡ mosaic/datamosh 0,4–0,6s trong file cuối. Keyframe khung 5 bị VBV bóp bitrate nên vỡ khối, khung P sau phải hồi dần.
+- QA sau đăng mới thấy: Tập 2 v6 còn **29/137 event trung**, Tập 5 v5 còn **50/164 event trung** (hết nặng, chưa sạch) — neo rơi khoảng trống/sợi mô, plate không chứa khái niệm, nhãn gộp nhiều khái niệm một neo. Reel funnel Tập 5 gắn bìa ảnh ghế/phòng chờ, không phải minh họa tế bào gốc. Linh bắt lỗi trên máy thật trước QA nội bộ = QA gate đã không chặn.
+
+### Cấm tuyệt đối
+- **Cấm viết pipeline/renderer mới cho bản sửa/render lại mà không qua QA gate đầy đủ.** Sửa vội, sửa một tập, hay “chỉ đổi plate/neo” cũng không ngoại lệ. Đổi pipeline = làm mẫu lại + QA gate lại từ đầu; mẫu duyệt không bảo đảm bản full nếu đổi pipeline (bài học Ep2 25/12, lặp lại 26/12).
+- Cấm hạ thông số encode để render nhanh/vừa dung lượng mà không đo lại độ nét: cấm `ultrafast`, cấm keyframe khung 0+5 đồng thời, cấm `INTER_LINEAR` không supersample cho bản đăng.
+- Cấm báo “đã sửa/đã đăng xong” khi chưa qua gate dưới đây trên **file cuối**; QA dữ liệu render/contact sheet một phần không thay gate.
+
+### Renderer role model bắt buộc (long-form Sciencepedia)
+- Dùng lại **chính renderer role model** (Tập 3 v2 / chuẩn Tập 2 v5), không viết lại: camera dolly 1,00↔1,15 + arc pan theo slack, easing `0,15p+0,85·smoothstep(p)`, nguồn **supersample 3840×2160**, AFFINE subpixel **BICUBIC**, crossfade nền không blend overlay, hạt/bong bóng + ambient role model.
+- Encode segment: **`preset medium`, `crf25`, `maxrate 950k`, `bufsize 1400k`** (chuẩn Tập 2 v5; trần dung lượng ép xuống thì ghi rõ đánh đổi và vẫn phải qua đo độ nét), **chỉ ép keyframe khung 5** (ngay khi crossfade kết thúc), không ép thêm khung 0, không nén lại lần hai.
+- Mọi sai lệch thông số so với renderer role model phải ghi lý do + đo so sánh trước/sau; không đo được thì không đổi.
+
+### QA gate chặn đăng — đủ mọi mục mới được đăng/thay bản
+1. **Đo độ nét chuyển cảnh trên file cuối:** Laplacian variance vùng nền (tránh nhãn/phụ đề) tại **+0,25s và +0,42s** sau đầu cảnh (thêm +1,00s), trung vị ≥20 chuyển cảnh rải đều, tỉ lệ so khung giữa cùng cảnh. Chuẩn tham chiếu Tập 2 v5: +0,25s ≈0,80, +0,42s ≈0,79. Sụp kiểu v6 (+0,25s 0,11 / +0,42s 0,28), vỡ khối/mosaic đầu cảnh, hoặc kém rõ rệt so bản trước/role model = **fail, render lại, không đăng**.
+2. **QA khung đổi nhãn xem trực tiếp:** trích khung giữa **mọi** cảnh + khung tại **mọi mốc đổi nhãn** (start +0,4–0,5s) từ file cuối, xem trực tiếp toàn bộ; đối chiếu nhãn/phụ đề/lời với cấu trúc thật trong hình. Còn event nặng/trung chưa sửa hoặc chưa được Linh chấp nhận rõ = chưa đăng.
+3. **Neo từng nhãn:** mỗi nhãn/khái niệm một neo tay riêng chạm đúng cấu trúc của nó, map qua crop camera; cấm neo theo plate dùng lại cho mọi nhãn, cấm neo tâm khung (960,520), cấm neo cố định theo loại thuật ngữ, cấm nhãn gộp “A · B · C” một neo. Nhãn đổi đúng lúc lời đọc tới thuật ngữ, giữ đủ lâu để đọc (không chớp 0,25s).
+4. **Plate chứa khái niệm:** hình phải có đúng khái niệm được nhắc (động mạch chủ, lá lách, máy xạ trị, virus…); MRD ≠ MRI, HLA không trên hồng cầu, đúng loại tế bào (homing là tế bào gốc, không phải bạch cầu trung tính). Plate thiếu khái niệm thì thay plate, không neo vào khoảng trống/mặt người/máy hậu cảnh cho qua.
+5. **Bìa reel đúng minh họa:** bìa Short/reel phải là minh họa đúng chủ đề/cấu trúc của chính reel đó trong vùng an toàn (tiêu đề ~y=300/1920, chữ x≤880, mô phỏng crop lưới), xem trực tiếp ở kích thước kệ thật trước khi gắn; cấm bìa ảnh phòng chờ/ghế/nền chung không liên quan (lỗi reel funnel Tập 5 26/12), cấm khung đầu còn nhãn/phụ đề làm bìa.
+6. **Kiểm nền còn lại:** hộp phụ đề co khớp text, cue cụm ≥3 từ không mồ côi, ffprobe hình/tiếng lệch ≤0,5s, blackdetect, loudness, bìa/playlist/SRT/Related/ghim đúng ID mới, cấm ID cũ. Sau đăng kiểm live Studio/fanpage + gỡ CC Việt tự động, giữ SRT Anh thủ công.
+
+### Cách áp dụng
+- Trước render: ghi renderer + thông số encode sẽ dùng, đối chiếu mục trên; lệch chuẩn thì dừng sửa kế hoạch, không render thử rồi tính.
+- Sau render: chạy gate, lưu số đo độ nét +0,25/+0,42s và kết quả QA khung đổi nhãn kèm gói đăng; fail mục nào sửa mục đó rồi QA lại toàn gate, không đăng trước sửa sau.
+- Role model cũng audit theo gate này; tập sửa xong sạch nhất mới xét làm role model mới (Tập 3 đã đăng, Linh chốt 26/12 không render lại — chọn tập khác).
