@@ -235,3 +235,11 @@ Nguồn: `out/blood-cancer-types-role-model/render.py` (bản hook-comment VtMtL
 - **Hộp phụ đề co theo text:** rộng = text + padding 48px/bên, căn giữa, max 1620px (Linh: "sửa khung khớp với text", mẫu v8 duyệt). Cue cụm tự nhiên, tối thiểu 3 từ, không mồ côi "độc.", không cắt giữa cụm.
 - **AFFINE supersample, cấm zoompan tọa độ nguyên** kể cả bản full (Ep2 full zoompan rung dù mẫu v4 AFFINE mượt). Crossfade nền 0,35s không blend overlay, hạt/bong bóng chuyển động.
 - **Mẫu duyệt không bảo đảm bản full:** mẫu v4 duyệt nhưng full đổi pipeline (zoompan, neo cố định, cue mồ côi) nên fail. Full phải dùng đúng renderer/tham số mẫu, QA full theo mẫu trước khi gửi; đổi pipeline = làm mẫu lại.
+
+## Bài học audit text–minh họa 26/12/2026
+- QA bắt buộc: trích khung giữa mọi cảnh + khung tại mốc đổi nhãn từ file cuối, xem trực tiếp; đối chiếu nhãn/phụ đề/lời với cấu trúc thật trong hình. Audit dữ liệu render không thay xem khung.
+- Neo theo từng nhãn/khái niệm, không theo plate: một plate nhiều nhãn thì mỗi nhãn neo riêng vào cấu trúc của nó; cấm một neo cố định dùng lại cho mọi nhãn, cấm neo tâm khung (960,520) và neo cố định theo loại thuật ngữ.
+- Plate phải chứa khái niệm được nhắc: nhãn động mạch chủ thì hình phải có động mạch chủ; HLA không neo gai hồng cầu (hồng cầu trưởng thành không HLA); CXCL12/CXCR4 tách neo bám cấu trúc riêng.
+- Viết tắt dễ nhầm hình: MRD (bệnh tồn dư tối thiểu) ≠ MRI (máy chụp cộng hưởng từ) — cấm plate máy MRI cho MRD.
+- Role model cũng phải audit theo chuẩn mới: Tập 3 role model neo tâm khung 88/89 cảnh, hộp phụ đề cố định — role model không miễn trừ, chuẩn mới áp cho tập sau và rà lại tập cũ.
+- Nhãn gộp "A · B · C" một neo là lỗi; tách nhãn/neo, nhãn hiện đúng lúc đọc và giữ đủ lâu để đọc.
