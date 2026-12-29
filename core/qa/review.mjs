@@ -123,6 +123,8 @@ export function normalizeStoryboard(input) {
     originality: obj.originality || null,
     chapters: arr(obj.chapters),
     finalReview: obj.finalReview || null,
+    analytics: obj.analytics || null,
+    series: obj.series || null,
     learningObjectives: arr(obj.learningObjectives || obj.objectives),
     scenes,
     references: arr(obj.references),
@@ -131,11 +133,16 @@ export function normalizeStoryboard(input) {
 
 export const PRODUCTION_MODES = {
   shorts: { labelVi: "Shorts", minSec: 35, maxSec: 55 },
+  // Sciencepedia default (Linh, 2026-12-22): concise reel under 3 minutes,
+  // target 120-180s. "reel" must NOT alias to shorts — that blocked every
+  // correctly-sized ~140s reel as out of the 35-55s Shorts frame.
+  reel: { labelVi: "Reel", minSec: 56, maxSec: 180, targetMinSec: 120 },
   "long-form": { labelVi: "Long-form", minSec: 300, maxSec: 480 },
 };
 export function normalizeMode(m) {
   const k = String(m || "").toLowerCase().replace(/[ _]/g, "-");
-  if (["shorts", "short", "reel", "reels"].includes(k)) return "shorts";
+  if (["shorts", "short"].includes(k)) return "shorts";
+  if (["reel", "reels"].includes(k)) return "reel";
   if (["long-form", "longform", "long", "horizontal"].includes(k)) return "long-form";
   return null;
 }
@@ -231,6 +238,12 @@ const GENERIC_PATTERNS = [
   "bạn có biết", "trong thế giới ngày nay", "hãy cùng khám phá", "điều thú vị là",
   "không chỉ vậy mà còn", "chắc hẳn ai cũng", "did you know", "in today's world",
   "let's dive in", "without further ado", "game changer", "unlock the secrets",
+];
+/** Stock transition filler: harmless once, a template tell when repeated. */
+const FILLER_PHRASES = [
+  "điều thú vị là", "không chỉ vậy mà còn", "không chỉ vậy", "có thể nói rằng",
+  "nói cách khác", "thực tế là", "bên cạnh đó", "ngoài ra",
+  "it's worth noting", "in fact", "moreover", "furthermore", "needless to say",
 ];
 const MISLEADING_MOTION = [
   "bay xuyên qua", "xuyên qua tường", "dịch chuyển tức thời", "teleport",
@@ -655,21 +668,34 @@ export function reviewStoryboard(board, options = {}) {
 
 
   /* --- production mode, hook, continuity, originality, final review ---
-   * SHORTS 35-55s / LONG-FORM 300-480s (production-modes.md). Mode comes
-   * from storyboard.mode or options.mode; undeclared mode keeps legacy
-   * behaviour (no duration gate) so existing Sciencepedia reels still pass. */
+   * SHORTS 35-55s (ordered only) / REEL 56-180s, target 120-180s (default) /
+   * LONG-FORM 300-480s (production-modes.md). Mode comes from storyboard.mode
+   * or options.mode; undeclared mode keeps legacy behaviour (no duration
+   * gate) so existing Sciencepedia reels still pass. */
   const mode = normalizeMode(options.mode) || board.mode || null;
   const plannedDuration = scenes.length ? Math.max(...scenes.map((x) => x.end || 0)) : 0;
   if (mode && PRODUCTION_MODES[mode]) {
-    const { labelVi, minSec, maxSec } = PRODUCTION_MODES[mode];
+    const { labelVi, minSec, maxSec, targetMinSec } = PRODUCTION_MODES[mode];
     const dur = options.videoMeta?.durationSec || plannedDuration;
     if (dur && (dur < minSec || dur > maxSec)) {
-      issues.push(makeIssue({ category: "retention", severity: "major",
+      // Reel over the <180s cap breaks a standing rule (major); reel under
+      // 56s is probably a mis-declared Shorts cut — confirm, don't block.
+      const severity = mode === "reel" && dur < minSec ? "minor" : "major";
+      issues.push(makeIssue({ category: "retention", severity,
         title: `Thời lượng ${dur.toFixed(1)} giây ngoài khung ${labelVi} (${minSec}–${maxSec} giây)`,
         explanation: `Chế độ ${labelVi} yêu cầu ${minSec}–${maxSec} giây; bản hiện tại ${dur.toFixed(1)} giây.`,
         correction: mode === "shorts"
           ? "Cắt nhánh phụ/viết lại súc tích về 35–55 giây, không tăng tốc giọng; chủ đề quá rộng thì tách series hoặc chuyển long-form."
-          : "Bổ sung cơ chế/bằng chứng/giới hạn theo chương để đạt 5–8 phút, hoặc chuyển xuống Shorts nếu chỉ có một câu hỏi." }));
+          : mode === "reel"
+            ? dur > maxSec
+              ? "Reel phải dưới 180 giây: cắt nhánh phụ, tách series hoặc chuyển long-form; không tăng tốc giọng, không rút xuống khung Shorts 35–55 giây nếu Linh không ra lệnh."
+              : "Dưới 56 giây là khung Shorts — chỉ dùng khi Linh ra lệnh rõ cho video này; nếu là reel mặc định, khai báo lại mode hoặc bổ sung beat tiến triển thật (không đệm filler)."
+            : "Bổ sung cơ chế/bằng chứng/giới hạn theo chương để đạt 5–8 phút, hoặc chuyển xuống Shorts nếu chỉ có một câu hỏi." }));
+    } else if (mode === "reel" && dur && targetMinSec && dur < targetMinSec) {
+      issues.push(makeIssue({ category: "retention", severity: "info",
+        title: `Reel ${dur.toFixed(1)} giây dưới dải mặc định 120–180 giây`,
+        explanation: "Cơ chế kết thúc sớm một cách trung thực thì giữ nguyên; ghi nhận để đối chiếu analytics cùng dải thời lượng, không phải lỗi.",
+        correction: "Không đệm filler để đạt 120 giây; chỉ bổ sung beat nếu còn bước nhân quả chưa giải thích." }));
     }
     if (mode === "long-form" && !(board.chapters || []).length && !scenes.some((x) => x.chapter)) {
       issues.push(makeIssue({ category: "continuity", severity: "major",
@@ -696,6 +722,53 @@ export function reviewStoryboard(board, options = {}) {
         title: `Hook bắt đầu muộn (${first.start.toFixed(1)} giây > 3 giây)`,
         explanation: "Hook phải nằm trong 1–3 giây đầu, khung đầu đã rõ chủ thể + câu hỏi.",
         correction: "Đưa nghịch lý/câu hỏi lên khung đầu; bỏ màn mở đầu chào hỏi/logo." }));
+    }
+    // 1-2s hook test proxies (retention-hooks.md §4; craft heuristics,
+    // not platform thresholds): tension must land in the first sentence.
+    const firstSentence = splitSentences(first.narration)[0] || "";
+    if (firstSentence && wordCount(firstSentence) > 18) {
+      issues.push(makeIssue({ scene: first, category: "retention", severity: "minor",
+        title: `Câu đầu dài ${wordCount(firstSentence)} từ — nghịch lý/câu hỏi đến muộn`,
+        explanation: "Kiểm tra hook 1–2 giây: câu đầu quá dài thì điểm căng thẳng nằm ngoài cửa sổ quyết định vuốt/xem.",
+        correction: "Rút câu đầu còn nghịch lý/câu hỏi cốt lõi (heuristics ≤18 từ); định nghĩa plain đặt ngay sau hook." }));
+    }
+    if (board.hook?.text && wordCount(board.hook.text) > 16) {
+      issues.push(makeIssue({ scene: first, category: "retention", severity: "minor",
+        title: `Hook text dài ${wordCount(board.hook.text)} từ`,
+        explanation: "Hook khai báo quá dài để đọc/hiểu trong 1–3 giây đầu kèm hình.",
+        correction: "Rút hook còn một nghịch lý/câu hỏi ngắn (heuristics ≤16 từ), khớp tiêu đề và payoff." }));
+    }
+    // Hook payoff must be declared, exist, carry the hook's key terms, and
+    // not finish before the midpoint (retention-hooks.md §5).
+    if (board.hook && (board.hook.text || board.hook.visual)) {
+      const payoffScene = board.hook.payoffScene;
+      if (payoffScene == null) {
+        issues.push(makeIssue({ category: "retention", severity: "minor",
+          title: "Hook chưa khai báo payoffScene",
+          explanation: "Không ghi cảnh trả lời hook thì không kiểm chứng được payoff timing và analytics không nối được payoffAtSec.",
+          correction: "Khai báo hook.payoffScene là cảnh kết luận trả lời trực tiếp hook, nằm ở đoạn cuối video." }));
+      } else if (!Number.isInteger(payoffScene) || payoffScene < 1 || payoffScene > scenes.length) {
+        issues.push(makeIssue({ category: "retention", severity: "major",
+          title: `hook.payoffScene=${payoffScene} không tồn tại (video có ${scenes.length} cảnh)`,
+          explanation: "Cảnh payoff khai báo nằm ngoài storyboard — hook hứa một đáp án không có trong video.",
+          correction: "Sửa payoffScene thành cảnh thật trả lời hook, hoặc viết thêm cảnh payoff đó." }));
+      } else {
+        const payoff = scenes[payoffScene - 1];
+        const hookTokens = contentTokens(`${board.title} ${board.hook.text || ""}`);
+        const payoffTokens = contentTokens(payoff.narration);
+        if (hookTokens.size > 3 && ![...hookTokens].some((t) => payoffTokens.has(t))) {
+          issues.push(makeIssue({ scene: payoff, category: "retention", severity: "minor",
+            title: "Cảnh payoff không nhắc lại từ khóa của hook",
+            explanation: `Cảnh ${payoffScene} được khai báo là payoff nhưng không chứa từ khóa nào của hook/tiêu đề — người xem khó nhận ra câu hỏi đã được trả lời.`,
+            correction: "Nhắc lại trực tiếp nghịch lý/câu hỏi mở đầu kèm đáp án ở cảnh payoff, chỉ dùng khái niệm đã giải thích." }));
+        }
+        if (plannedDuration > 0 && payoff.end != null && payoff.end < plannedDuration * 0.5) {
+          issues.push(makeIssue({ scene: payoff, category: "retention", severity: "minor",
+            title: "Payoff kết thúc trước nửa video",
+            explanation: `Payoff xong ở ${fmtTime(payoff.end)} trong video ${plannedDuration.toFixed(0)} giây; phần còn lại không còn lý do để xem tiếp.`,
+            correction: "Đưa payoff chính về đoạn cuối (10–15% cuối), giữa video chỉ payoff từng phần; phần sau payoff chỉ còn câu hỏi bình luận." }));
+        }
+      }
     }
   }
   if (scenes.length > 1 && mode && !board.continuity) {
@@ -738,6 +811,81 @@ export function reviewStoryboard(board, options = {}) {
         title: "Hai cảnh liên tiếp dùng nguyên một minh họa",
         explanation: "Hình lặp nguyên văn giữa hai cảnh là dấu hiệu nội dung mẫu/thiếu tiến triển hình ảnh.",
         correction: "Đổi góc/crop/zoom có chủ đích hoặc minh họa bước cơ chế tiếp theo, giữ continuity bible." }));
+    }
+  }
+  // repeated stock filler across scenes (single use is fine)
+  {
+    const fillerCounts = new Map();
+    for (const scene of scenes) {
+      const low = normText(scene.narration);
+      for (const phrase of FILLER_PHRASES) {
+        let n = 0, at = low.indexOf(phrase);
+        while (at !== -1) { n++; at = low.indexOf(phrase, at + phrase.length); }
+        if (n) fillerCounts.set(phrase, (fillerCounts.get(phrase) || 0) + n);
+      }
+    }
+    const repeated = [...fillerCounts.entries()].filter(([, n]) => n >= 3);
+    const totalFiller = [...fillerCounts.values()].reduce((a, b) => a + b, 0);
+    if (repeated.length || totalFiller >= 5) {
+      issues.push(makeIssue({ category: "originality", severity: "minor",
+        title: `Cụm chuyển ý mẫu lặp lại (${repeated.map(([p, n]) => `"${p}" ×${n}`).join(", ") || `${totalFiller} lượt filler`})`,
+        explanation: "Filler chuyển ý lặp khắp video là dấu hiệu kịch bản mẫu; mỗi beat phải là bước nhân quả thật, không phải câu đệm.",
+        correction: "Thay filler bằng câu cầu nối nhân quả cụ thể của đúng cơ chế này, hoặc cắt thẳng sang beat tiếp theo." }));
+    }
+  }
+  // non-consecutive redundancy: same narration/visual returning later
+  // (consecutive pairs are already checked above; final recap scene exempt
+  // for narration so an honest conclusion summary is not punished)
+  {
+    let reported = 0;
+    for (let i = 0; i < scenes.length && reported < 5; i++) {
+      for (let j = i + 2; j < scenes.length && reported < 5; j++) {
+        const a = scenes[i], b = scenes[j];
+        if (j < scenes.length - 1 && wordCount(b.narration) > 12 &&
+            jaccard(contentTokens(a.narration), contentTokens(b.narration)) > 0.62) {
+          issues.push(makeIssue({ scene: b, category: "continuity", severity: "minor",
+            title: `Cảnh lặp lại nội dung cảnh ${a.index} (không liên tiếp)`,
+            explanation: `Lời đọc trùng lặp từ khóa cao với cảnh ${a.index}; người xem nghe lại cùng một ý giữa video.`,
+            correction: "Cắt phần lặp hoặc biến thành bước nhân quả mới; tóm tắt chỉ để ở cảnh kết." }));
+          reported++;
+          continue;
+        }
+        const va = contentTokens(a.visual), vb = contentTokens(b.visual);
+        if (va.size >= 4 && vb.size >= 4 && jaccard(va, vb) > 0.85) {
+          issues.push(makeIssue({ scene: b, category: "visual", severity: "minor",
+            title: `Minh họa gần trùng cảnh ${a.index} (không liên tiếp)`,
+            explanation: "Cùng một plate/mô tả hình quay lại ở cảnh xa là dấu hiệu tái dùng hình thay vì tiến triển cơ chế.",
+            correction: "Minh họa riêng cho bước cơ chế của cảnh này; giữ continuity bible nhưng đổi góc/crop có chủ đích nếu cố ý quay lại." }));
+          reported++;
+        }
+      }
+    }
+  }
+  // analytics tracking block (analytics-retention.md): identity fields are
+  // declared in the storyboard, snapshots appended after publishing.
+  if (mode && scenes.length) {
+    if (!board.analytics) {
+      issues.push(makeIssue({ category: "retention", severity: phase === "post" ? "minor" : "info",
+        title: "Chưa khai báo analytics tracking cho video",
+        explanation: "Không có khối analytics {hookType, payoffAtSec, series, experimentId} thì sau đăng không nối được viewed/swiped, APV, AVD, retention curve với quyết định hook/pacing/payoff.",
+        correction: "Khai báo analytics trong storyboard và ghi snapshot 24/48/72 giờ (+7 ngày) sau đăng; so sánh cùng mode/cùng dải thời lượng/cùng tuổi snapshot, ghi rõ n." }));
+    } else {
+      const snaps = Array.isArray(board.analytics.snapshots) ? board.analytics.snapshots : [];
+      const ages = snaps.map((s) => s?.ageHours).filter((a) => a != null);
+      const dupAges = ages.filter((a, i) => ages.indexOf(a) !== i);
+      if (dupAges.length) {
+        issues.push(makeIssue({ category: "retention", severity: "minor",
+          title: `Snapshot analytics trùng tuổi (${[...new Set(dupAges)].join(", ")} giờ)`,
+          explanation: "Hai snapshot cùng ageHours làm sai lệch so sánh cùng tuổi giữa các video.",
+          correction: "Giữ một snapshot cho mỗi mốc 24/48/72/168 giờ, ghi capturedAt thật cho snapshot trễ." }));
+      }
+      const oddAges = ages.filter((a) => ![24, 48, 72, 168].includes(a));
+      if (oddAges.length) {
+        issues.push(makeIssue({ category: "retention", severity: "info",
+          title: `Snapshot analytics ngoài mốc chuẩn (${oddAges.join(", ")} giờ)`,
+          explanation: "Snapshot ngoài 24/48/72/168 giờ vẫn dùng được nếu ghi tuổi thật, nhưng không so trực tiếp với mốc chuẩn của video khác.",
+          correction: "Ưu tiên chụp đúng mốc chuẩn; snapshot lệch tuổi phải ghi capturedAt và chỉ so với snapshot cùng tuổi." }));
+      }
     }
   }
   if (phase === "post" && mode && !board.finalReview) {

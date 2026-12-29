@@ -49,7 +49,7 @@ export function renderVietnameseReport(result, meta = {}) {
   out.push("");
   out.push(`- **Giai đoạn:** ${result.phase === "post" ? "Sau render (post-generation)" : "Trước render (pre-generation)"}`);
   out.push(`- **Số cảnh review:** ${result.sceneCount}`);
-  if (result.mode) out.push(`- **Chế độ sản xuất:** ${result.mode === "shorts" ? "Shorts (35–55 giây)" : "Long-form (5–8 phút)"}`);
+  if (result.mode) out.push(`- **Chế độ sản xuất:** ${{ shorts: "Shorts (35–55 giây)", reel: "Reel (56–180 giây, mặc định 120–180)", "long-form": "Long-form (5–8 phút)" }[result.mode] || result.mode}`);
   out.push(`- **Phạm vi kiểm tra thực tế:** ${result.inspectionScope}`);
   out.push(
     result.videoInspected

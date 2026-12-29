@@ -210,4 +210,90 @@ const goodBoard = normalizeStoryboard({
   pass("Production modes: Shorts/long-form duration, hook, continuity, originality, anti-generic, sync, final review; legacy unaffected");
 }
 
+/* 8. Reel mode (default 120-180s), hook payoff, filler, redundancy, analytics */
+{
+  const reelScene = (start, end, narration, visual) =>
+    ({ start, end, narration, visual, labels: ["Gan"], syncCue: narration.split(" ").slice(0, 3).join(" ") });
+  const reelBoard = (dur, extra = {}) => {
+    const scenes = [reelScene(0, 15, "Vì sao gan bệnh mà không đau? Gan gần như không có dây thần kinh đau bên trong.", "Gan bóng ướt toàn cảnh")];
+    const beats = [
+      "Tiếp theo, tế bào gan tổn thương âm thầm qua cơ chế viêm kéo dài nhiều năm trời.",
+      "Nhưng bao gan vẫn chưa căng, nên tín hiệu đau chưa hề xuất hiện ở giai đoạn này.",
+      "Khi đó xét nghiệm máu mới phát hiện men gan tăng, sớm hơn triệu chứng rất nhiều.",
+      "Quay lại câu hỏi đầu: thiếu dây thần kinh đau khiến bệnh tiến triển lặng lẽ.",
+      "Ở bước muộn, xơ hóa làm gan cứng dần và chức năng lọc máu suy giảm rõ rệt.",
+      "Vì vậy siêu âm định kỳ giúp thấy tổn thương trước khi biến chứng xuất hiện.",
+      "Tiếp theo, vàng da và mệt mỏi thường chỉ rõ khi gan đã mất nhiều dự trữ.",
+      "Nhưng phát hiện sớm vẫn giúp điều trị nguyên nhân và bảo vệ phần gan còn lại.",
+    ];
+    for (let t = 15, k = 0; t < dur - 20; t += 15, k++) {
+      scenes.push(reelScene(t, Math.min(t + 15, dur - 20), beats[k % beats.length],
+        `Cận cảnh tế bào gan viêm giai đoạn ${t}`));
+    }
+    scenes.push(reelScene(dur - 20, dur, "Tóm lại, gan không đau nên bệnh dễ phát hiện muộn; hãy đi khám khi có dấu hiệu bất thường.", "Gan và bác sĩ đối chứng"));
+    return normalizeStoryboard({
+      mode: "reel", title: "Vì sao gan không đau?",
+      hook: { text: "Gan không đau, vì sao bệnh phát hiện muộn?", visual: "Gan bóng ướt", payoffScene: scenes.length },
+      continuity: { subject: "same liver", environment: "teal void", lighting: "warm key" },
+      originality: { contribution: "Đối chứng gan lành/tổn thương", analogy: "Nhà máy lọc không chuông báo" },
+      analytics: { hookType: "paradox", payoffAtSec: dur - 15, series: "gan", experimentId: null },
+      references: [{ publisher: "NIDDK", title: "Liver Disease", url: "https://www.niddk.nih.gov" }],
+      scenes,
+      ...extra,
+    });
+  };
+  // regression: a correctly-sized ~140s reel must NOT hit the 35-55s Shorts gate
+  const okReel = reviewStoryboard(reelBoard(140), { phase: "pre" });
+  assert.equal(okReel.mode, "reel");
+  assert.ok(!okReel.issues.some((i) => i.title.includes("ngoài khung")), JSON.stringify(okReel.issues, null, 2));
+  // over the <180s cap = major; under 56s = minor confirm-not-shorts; 56-119 = info only
+  const longReel = reviewStoryboard(reelBoard(200), { phase: "pre" });
+  assert.ok(longReel.issues.some((i) => i.title.includes("ngoài khung Reel") && i.severity === "major"));
+  const tinyReel = reviewStoryboard(reelBoard(45), { phase: "pre" });
+  assert.ok(tinyReel.issues.some((i) => i.title.includes("ngoài khung Reel") && i.severity === "minor"));
+  const shortReel = reviewStoryboard(reelBoard(90), { phase: "pre" });
+  assert.ok(shortReel.issues.some((i) => i.title.includes("dưới dải mặc định") && i.severity === "info"));
+  assert.ok(!shortReel.issues.some((i) => i.title.includes("ngoài khung")));
+
+  // hook payoff validation: missing / nonexistent / no hook-term overlap / too early
+  const noPayoff = reviewStoryboard(reelBoard(140, {
+    hook: { text: "Gan không đau, vì sao bệnh phát hiện muộn?", visual: "Gan" } }), { phase: "pre" });
+  assert.ok(noPayoff.issues.some((i) => i.title.includes("chưa khai báo payoffScene")));
+  const badPayoff = reviewStoryboard(reelBoard(140, {
+    hook: { text: "Gan không đau?", visual: "Gan", payoffScene: 99 } }), { phase: "pre" });
+  assert.ok(badPayoff.issues.some((i) => i.title.includes("không tồn tại") && i.severity === "major"));
+  const earlyPayoff = reviewStoryboard(reelBoard(140, {
+    hook: { text: "Gan không đau, vì sao bệnh phát hiện muộn?", visual: "Gan", payoffScene: 1 } }), { phase: "pre" });
+  assert.ok(earlyPayoff.issues.some((i) => i.title.includes("trước nửa video")));
+
+  // repeated stock filler + non-consecutive redundancy
+  const fillerBoard = normalizeStoryboard({ title: "Thận lọc máu thế nào?", scenes: [
+    { start: 0, end: 15, narration: "Vì sao thận lọc được máu? Điều thú vị là cầu thận giữ lại protein trong máu.", visual: "Thận và cầu thận cận cảnh" },
+    { start: 15, end: 30, narration: "Điều thú vị là ống thận tái hấp thu nước qua cơ chế thẩm thấu chọn lọc rất tinh vi.", visual: "Ống thận xoắn với dòng nước" },
+    { start: 30, end: 45, narration: "Điều thú vị là cầu thận giữ lại protein trong máu nhờ màng lọc ba lớp đặc biệt.", visual: "Thận và cầu thận cận cảnh" },
+    { start: 45, end: 60, narration: "Tóm lại, thận lọc máu bằng cầu thận và ống thận phối hợp nhịp nhàng mỗi ngày.", visual: "Thận toàn cảnh cùng mạch máu" },
+  ]});
+  const filler = reviewStoryboard(fillerBoard, { phase: "pre" });
+  assert.ok(filler.issues.some((i) => i.title.includes("chuyển ý mẫu lặp lại")), filler.issues.map((i) => i.title).join(" | "));
+  assert.ok(filler.issues.some((i) => i.title.includes("không liên tiếp")), filler.issues.map((i) => i.title).join(" | "));
+
+  // analytics block: missing on post = minor; duplicate snapshot ages flagged
+  const noAnalytics = reviewStoryboard(reelBoard(140, { analytics: undefined }), { phase: "post" });
+  assert.ok(noAnalytics.issues.some((i) => i.title.includes("analytics tracking") && i.severity === "minor"));
+  const dupSnaps = reviewStoryboard(reelBoard(140, {
+    analytics: { hookType: "paradox", snapshots: [{ ageHours: 24, views: 10 }, { ageHours: 24, views: 12 }] } }), { phase: "post" });
+  assert.ok(dupSnaps.issues.some((i) => i.title.includes("trùng tuổi")));
+  assert.ok(!okReel.issues.some((i) => i.title.includes("analytics")));
+
+  // long first sentence = hook tension lands late
+  const slowHook = reviewStoryboard(normalizeStoryboard({ mode: "reel", title: "Gan",
+    hook: { text: "Gan không đau?", visual: "Gan", payoffScene: 2 },
+    scenes: [
+      { start: 0, end: 20, narration: "Trong cơ thể con người có rất nhiều cơ quan khác nhau cùng phối hợp hoạt động mỗi ngày để duy trì sự sống khỏe mạnh bền vững lâu dài.", visual: "Gan" },
+      { start: 20, end: 140, narration: "Tóm lại gan không đau nên bệnh gan dễ bị phát hiện muộn, hãy đi khám sớm.", visual: "Bác sĩ" },
+    ] }), { phase: "pre" });
+  assert.ok(slowHook.issues.some((i) => i.title.includes("Câu đầu dài")));
+  pass("Reel mode 56-180s (140s regression), hook payoff validation, filler/redundancy, analytics block + snapshots, 1-2s hook proxy");
+}
+
 console.log(`\n🎉 SCIENCE QA TESTS PASSED (${passed} groups)`);

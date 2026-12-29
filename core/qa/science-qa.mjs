@@ -48,7 +48,8 @@ export function printQaHelp() {
     --srt <file.srt>          Subtitles to compare against the script (post)
     --keyframes-dir <dir>     Where to extract/inspect keyframes (post)
     --max-scene-seconds <n>   Max seconds per illustration (default 20; 0 disables)
-    --mode <shorts|long-form> Production mode gate: Shorts 35-55s, long-form 300-480s
+    --mode <reel|shorts|long-form> Production mode gate: reel 56-180s (default
+                              target 120-180s), Shorts 35-55s, long-form 300-480s
                               (or declare "mode" in storyboard.json)
     --out <file.md>           Vietnamese QA report path (default: stdout)
     --json <file.json>        Machine-readable QA result path
