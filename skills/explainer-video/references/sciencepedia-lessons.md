@@ -306,3 +306,23 @@ Bìa reel "UNG THƯ BẮT ĐẦU TỪ ĐÂU?" (video Ung thư bắt đầu từ 
 4. **Cấu trúc quá nhỏ/mờ để neo chắc:** thay plate/zoom minh họa cho cấu trúc rõ và đủ lớn để chấm neo nằm trọn trên nó; cấm giữ plate rồi neo vào khoảng trống “ước lượng vị trí” hoặc neo vào cấu trúc lân cận cho qua. Plate không neo được = plate fail.
 5. **Sửa một neo = rà toàn bộ:** Linh bắt một neo sai thì rà lại **100% nhãn của video đó** theo mục 1–3 (không chỉ sửa cảnh bị chỉ), sửa xong QA lại toàn gate rồi mới gửi duyệt/đăng. Báo gate phải kèm số nhãn đã kiểm crop neo (vd “144/144 nhãn, crop neo đạt”) — không báo “qua gate” chung chung.
 6. **Áp dụng ngay:** Episode 3 di căn (và mọi video sau) áp chuẩn này từ mockup/mẫu chuyển động: mẫu duyệt phải kèm crop neo phóng to của các nhãn trong mẫu; bản đầy đủ QA 100% nhãn theo mục 1–3 trước khi gửi Linh. Ep2 bản đã đăng: ghi nhận lỗi, sửa theo ngưỡng view/quyết định Linh (≥100 view giữ nguyên, không tự đăng lại).
+
+## Bài học 29/12/2026 — phát âm viết tắt TCR + QA ASR từng lượt xuất hiện (Linh bắt lỗi Ep2)
+
+### Sự cố gốc
+- Episode 2 ung thư ~1:18/12:13, phụ đề “dò nhận diện, gọi là thụ thể TCR”, nhưng giọng đọc **TCR chưa đúng tên chữ cái tiếng Anh**. Linh: “đọc viết tắt TCR cũng chưa đúng, phải phát âm tiếng anh, lần sau không được mắc lại lỗi này”.
+- Chuẩn đúng: **TCR đọc “ti ci a”**. Chỉ văn bản đưa vào TTS viết phiên âm “ti ci a”; kịch bản hiển thị, phụ đề và nhãn vẫn giữ **TCR**.
+- Đây là lặp lại họ lỗi đã chốt 24/12 (VEGF “vi i di ép”, DNA “đi en ây”, PD-1 “pi đi oăn”…): quy tắc đã có nhưng **TCR chưa nằm trong bảng phiên âm bắt buộc** và QA giọng 27/12 chủ yếu kiểm ngôn ngữ/nội dung ASR, chưa kiểm **cách phát âm từng viết tắt**. ASR có thể chép lại thành “TCR” ngay cả khi TTS đọc tên chữ kiểu tiếng Việt/không rõ, nên transcript khớp kịch bản **không** chứng minh phát âm đúng.
+
+### Bảng phiên âm bổ sung/khóa lại
+- **TCR “ti ci a”**, **MHC “em hát ci”**, DNA “đi en ây”, RNA “a en ây”, mRNA “em a en ây”, NK “en kây”, PD-1 “pi đi oăn”, PD-L1 “pi đi eo oăn”, VEGF “vi i di ép”, PET “pi i ti”, CT “ci ti”.
+- Thuật ngữ dự kiến Episode 3 di căn: **EMT “i em ti”**, **CTC “ci ti ci”**, **ctDNA “ci ti đi en ây”**, **MRI “em a ai”**; thuật ngữ/viết tắt mới phát sinh phải bổ sung bảng trước khi tạo giọng, không để TTS tự đoán.
+- Ngoại lệ chữ cái đơn độc vẫn theo chốt cũ (M “mờ”, S “ét”, G “gờ” khi đứng một mình); viết tắt từ hai chữ cái trở lên đọc tên chữ cái tiếng Anh, trừ thuật ngữ đã có cách đọc riêng được Linh chốt và ghi rõ trong bảng.
+
+### QA ASR viết tắt — bắt buộc, chặn render/đăng
+1. **Lập sổ viết tắt trước TTS:** quét toàn bộ kịch bản/lời đọc bằng regex bao phủ dạng thường và hỗn hợp, tối thiểu `[A-Za-z]{2,}(?:-[A-Za-z0-9]+)?` cùng các dạng có số như `PD-L1`, `CD8`, `HER2`, `ctDNA`; loại trừ thủ công từ tiếng Anh/tên riêng không phải viết tắt. Mỗi mục duy nhất phải có phiên âm TTS trong bảng; còn mục chưa có phiên âm = **chưa tạo giọng**.
+2. **Tách hai lớp văn bản:** bản TTS thay mọi viết tắt bằng phiên âm (TCR → “ti ci a”), bản phụ đề/nhãn giữ ký hiệu gốc (TCR). Kiểm diff/sổ đối chiếu để không sót một lượt nào; cấm đưa thẳng chuỗi viết tắt chưa phiên âm vào TTS rồi trông chờ máy tự đọc đúng.
+3. **Kiểm 100% lượt xuất hiện, không lấy mẫu:** sau khi tạo giọng từng cảnh và trên file cuối, lập danh sách từng occurrence (cảnh, mốc thời gian, viết tắt, phiên âm kỳ vọng). Trích đoạn audio ngắn quanh mỗi occurrence, chạy ASR và đối chiếu với **chuỗi âm kỳ vọng** (vd “ti ci a”), không chỉ đối chiếu ký hiệu “TCR”. ASR trả “TCR” nhưng không phân biệt được cách đọc = **chưa đạt bằng chứng**, phải nghe kiểm đoạn trích hoặc dùng ASR/phiên âm mức âm tiết để xác nhận đủ ba âm “ti–ci–a” đúng thứ tự.
+4. **Fail một lượt = rà toàn bộ:** một viết tắt đọc sai/mơ hồ thì tạo lại cảnh chứa nó bằng phiên âm rõ hơn, đồng thời rà 100% occurrence của viết tắt đó và mọi viết tắt khác trong video; sửa xong QA lại toàn bộ sổ viết tắt trên file cuối. Không sửa riêng cảnh Linh chỉ rồi báo qua gate.
+5. **Báo gate bằng số đếm:** báo cáo QA phải ghi tổng số viết tắt duy nhất + tổng occurrence đã kiểm ASR/nghe kiểm (vd “14 viết tắt, 37/37 lượt đạt, gồm TCR 5/5 ‘ti ci a’”). Thiếu sổ đếm này thì chưa được báo “qua review gate”.
+6. **Áp dụng ngay:** Episode 3 di căn áp từ kịch bản/mockup/mẫu chuyển động tới bản đầy đủ; mẫu duyệt chứa viết tắt phải kèm kết quả kiểm phát âm các occurrence trong mẫu. Ep2 bản đã đăng ghi nhận lỗi; sửa/đăng lại theo ngưỡng ≥100 view và quyết định Linh, không tự đăng lại.
