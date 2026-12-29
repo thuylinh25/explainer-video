@@ -377,3 +377,17 @@ Bìa reel "UNG THƯ BẮT ĐẦU TỪ ĐÂU?" (video Ung thư bắt đầu từ 
 - Xem mẫu/bản cuối không tiếng (chỉ hình+nhãn+phụ đề) và chỉ tiếng (không hình): cả hai đều phải theo được mạch chính; một kênh đứt mạch = sửa.
 - Báo gate kèm số đếm (vd “thuật ngữ mới 23/23 có gloss plain-first, 0 câu chồng jargon, 0 điểm hiểu ngược chưa phân biệt”); thiếu sổ = chưa qua gate.
 - Áp ngay: Ep2 render lại (rà sổ thuật ngữ toàn kịch bản trước khi khóa bản) và Ep3 di căn (từ kịch bản/storyboard/mockup/mẫu chuyển động tới bản đầy đủ).
+
+## Bài học 29/12/2026 — mọi bản render phải qua QA gate đếm số (Linh: “yêu cầu mọi bản render phải qua QA”)
+
+### Sự cố gốc
+- Mẫu Episode 3 di căn gửi Linh vẫn còn neo sai (nội mô thành mạch ~0:23, “xoang gan” neo vào tế bào ung thư) dù các gate neo/plate/giọng/phát âm/dễ hiểu đã ghi cùng ngày. Linh: “sao lại lỗi minh họa rồi, không qua qa gate à”, “tại sao vẫn mắc lỗi neo sai, sai minh họa...”, “yêu cầu mọi bản render phải qua QA”.
+- Nguyên nhân: gate đã lưu nhưng chưa áp thật trên file gửi — QA nhìn khung toàn cảnh/contact sheet, không crop neo từng nhãn, không lập sổ đếm; báo “qua gate” chung chung che mất mục chưa kiểm. Lưu bài học ≠ áp bài học.
+
+### Rule khóa cứng — chặn gửi duyệt/đăng
+1. **Mọi bản render** — mockup chuyển động, mẫu, bản sửa một cảnh, render lại, bản đầy đủ, reel funnel, bìa — đều phải qua QA gate trên **file cuối sẽ gửi/đăng**, không ngoại lệ “bản mẫu/bản sửa vội/bản nhỏ”. Chưa qua = chưa gửi Linh, chưa đăng/hẹn.
+2. **Gate đếm số, không báo chung chung:** báo cáo QA bắt buộc ghi từng mục dạng đạt/tổng: cảnh khung giữa N/N, khung đổi nhãn N/N, crop neo phóng ≥200% N/N nhãn ở ≥3 mốc, plate chứa khái niệm/đúng cấp độ N/N, giọng ASR/ngôn ngữ N/N cảnh + ranh giới nghe kiểm, viết tắt occurrence N/N, thuật ngữ plain-first N/N, cue mồ côi/CPS, độ nét chuyển cảnh, blackdetect/loudness, bìa safe-zone/chính tả. Thiếu sổ đếm một mục = mục đó chưa kiểm = **chưa qua gate**.
+3. **Xem trực tiếp bằng chứng:** khung/crop trích từ file cuối phải được xem trực tiếp (không suy từ storyboard/prompt/contact sheet thu nhỏ); neo kiểm crop phóng to, plate kiểm đặc điểm nhận diện, giọng kiểm ASR + đo nhất quán. Công cụ đo tự động bổ trợ, không thay mắt xem khung.
+4. **Fail một mục = sửa + QA lại toàn gate:** không sửa riêng điểm Linh chỉ rồi gửi lại; một lỗi thuộc họ nào thì rà 100% mục đó trên toàn video và chạy lại các mục liên quan trên file mới (timeline/neo/giọng dịch theo).
+5. **Báo cáo kèm file:** mọi lần gửi bản render cho Linh phải kèm tóm tắt gate đếm số + giới hạn còn lại nói thẳng; không dùng “qua hết review gate” khi còn mục chưa kiểm hoặc fail chưa sửa.
+6. **Áp ngay:** mẫu Episode 3 sửa neo phải QA lại toàn mẫu theo sổ đếm trước khi gửi lại; bản đầy đủ Ep3 và mọi video sau áp từ mockup tới đăng.
