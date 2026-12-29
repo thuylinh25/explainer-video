@@ -357,3 +357,23 @@ Bìa reel "UNG THƯ BẮT ĐẦU TỪ ĐÂU?" (video Ung thư bắt đầu từ 
 5. **Cảnh sửa riêng = QA lại toàn bộ giọng:** sửa/tạo lại một cảnh thì không chỉ kiểm cảnh đó: chạy lại ASR/ngôn ngữ + đo F0/tốc độ/loudness cho 100% cảnh trên file cuối mới, vì timeline dịch và cảnh kề có thể lộ lệch mới. Không báo “qua gate” nếu chỉ kiểm cảnh vừa sửa.
 6. **Báo gate bằng số đếm:** báo cáo QA ghi “N/N cảnh ASR tiếng Việt khớp kịch bản, F0/tốc độ/loudness trong ngưỡng, M/M ranh giới cảnh đã nghe kiểm, 0 cảnh outlier giọng” kèm bảng đo từng cảnh. Thiếu bảng/sổ đếm = chưa qua gate.
 7. **Áp dụng ngay:** Episode 3 di căn áp từ kịch bản/mockup/mẫu chuyển động tới bản đầy đủ — mẫu duyệt phải dùng đúng giọng chuẩn cuối cùng (không giọng tạm), kèm bảng đo nhất quán giọng của các cảnh trong mẫu. Ep2 bản đã đăng ghi nhận lỗi; sửa/đăng lại theo ngưỡng ≥100 view và quyết định Linh, không tự đăng lại.
+
+## Bài học 29/12/2026 — ưu tiên tính dễ hiểu khi làm video (Linh: “thêm quy tắc khi làm video ưu tiên tính dễ hiểu”)
+
+### Quy tắc ưu tiên
+- **Dễ hiểu là ưu tiên sản xuất hàng đầu của mọi video Sciencepedia**, ngang hàng và không đánh đổi với chính xác khoa học: chính xác nhưng người xem phổ thông không theo kịp = chưa đạt. Khi xung đột giữa dễ hiểu với hiệu ứng/hoành tráng, giữ chân bằng jargon, nhồi nội dung, ép thời lượng hay khoe thuật ngữ — **chọn dễ hiểu** (bỏ/rút chi tiết phụ, chậm nhịp, thêm ví dụ/ẩn dụ đời thường đúng khoa học, chia cảnh).
+- Không dùng “đúng chuyên môn” để biện minh cho câu khó hiểu; cũng không đơn giản hoá tới sai lệch — ẩn dụ phải ghi rõ giới hạn khi dễ gây hiểu ngược (vd tế bào T độc là lympho T diệt tế bào đích, không phải tế bào ung thư; khớp thần kinh miễn dịch không phải dây thần kinh).
+
+### Plain-first bắt buộc
+1. **Đời thường trước, tên khoa học sau** ở mọi thuật ngữ lần đầu: nói nó là gì/làm gì bằng lời thường + ví dụ quen thuộc, rồi mới gắn tên (peptide = mảnh protein rất ngắn; MHC lớp I = khay trưng bày mẫu vật; TCR = đầu dò nhận diện; di căn = tế bào rời khối u, đi xa và mọc ổ mới). Thuật ngữ quay lại sau khoảng dài phải nhắc gloss ngắn.
+2. **Một câu một ý, câu ngắn**; không chồng ≥2 thuật ngữ mới trong một câu; viết tắt luôn giải nghĩa lần đầu + đọc tên chữ tiếng Anh (TCR “ti ci a”, PD-1 “pi đi oăn”).
+3. **Thứ tự nhân–quả rõ**: hiện tượng quen thuộc → cơ chế từng bước → tên gọi → hệ quả; hook mở đầu bằng câu hỏi/hệ quả đời thường, kết luận trả lời thẳng câu hỏi đó + câu hỏi bình luận dễ trả lời.
+4. **Hình/nhãn/phụ đề phục vụ hiểu**: plate chứa đúng khái niệm đúng cấp độ, neo chạm cấu trúc, nhãn đổi đúng lúc đọc tới thuật ngữ, phụ đề nguyên văn cue cụm; hình đẹp mà không giúp hiểu khái niệm đang đọc = thay.
+5. **Nhịp cho người mới**: cảnh/ý mới có khoảng lặng ngấm; không tăng tốc giọng/nhồi chữ để ép thời lượng — thừa nội dung thì cắt ý phụ trước khi cắt giải thích.
+
+### QA dễ hiểu (chặn render/đăng)
+- Đọc kịch bản như người chưa biết thuật ngữ: lập sổ thuật ngữ lần đầu (thuật ngữ → gloss đời thường ở đâu → tên khoa học sau chưa); thuật ngữ không gloss, gloss sau tên, hoặc câu chồng jargon = fail, sửa kịch bản trước TTS/render.
+- Kiểm ngược hiểu ngược: mỗi ẩn dụ/nhãn tự hỏi “người xem có thể hiểu ngược thành gì?” (T độc = tế bào ung thư; hạch = tế bào; phanh PD-1 = thuốc) — có nguy cơ thì thêm câu phân biệt ngay tại chỗ.
+- Xem mẫu/bản cuối không tiếng (chỉ hình+nhãn+phụ đề) và chỉ tiếng (không hình): cả hai đều phải theo được mạch chính; một kênh đứt mạch = sửa.
+- Báo gate kèm số đếm (vd “thuật ngữ mới 23/23 có gloss plain-first, 0 câu chồng jargon, 0 điểm hiểu ngược chưa phân biệt”); thiếu sổ = chưa qua gate.
+- Áp ngay: Ep2 render lại (rà sổ thuật ngữ toàn kịch bản trước khi khóa bản) và Ep3 di căn (từ kịch bản/storyboard/mockup/mẫu chuyển động tới bản đầy đủ).
