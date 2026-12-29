@@ -391,3 +391,11 @@ Bìa reel "UNG THƯ BẮT ĐẦU TỪ ĐÂU?" (video Ung thư bắt đầu từ 
 4. **Fail một mục = sửa + QA lại toàn gate:** không sửa riêng điểm Linh chỉ rồi gửi lại; một lỗi thuộc họ nào thì rà 100% mục đó trên toàn video và chạy lại các mục liên quan trên file mới (timeline/neo/giọng dịch theo).
 5. **Báo cáo kèm file:** mọi lần gửi bản render cho Linh phải kèm tóm tắt gate đếm số + giới hạn còn lại nói thẳng; không dùng “qua hết review gate” khi còn mục chưa kiểm hoặc fail chưa sửa.
 6. **Áp ngay:** mẫu Episode 3 sửa neo phải QA lại toàn mẫu theo sổ đếm trước khi gửi lại; bản đầy đủ Ep3 và mọi video sau áp từ mockup tới đăng.
+
+## Bài học 29/12/2026 — mọi thay đổi đều phải commit và push (Linh: “mọi thay đổi đều phải commit và push”)
+
+### Rule khóa cứng
+- **Mọi thay đổi** trong repo (skill, bài học, AGENTS, code, script, cấu hình, tài liệu) sau khi hoàn thành và kiểm tra phải được **commit và push ngay trong cùng lượt làm việc** — không để thay đổi nằm lại ở working tree local, không báo “đã lưu/đã ghi” khi mới sửa file trên máy.
+- Báo cáo hoàn thành phải kèm **commit hash + remote/branch đã push** và xác nhận working tree sạch (hoặc liệt kê rõ phần còn chưa commit và lý do). Chưa push được (lỗi mạng/quyền/conflict) phải nói thẳng là chưa xong, không báo hoàn thành.
+- Trước commit: kiểm `git status`/diff để chỉ commit đúng phạm vi thay đổi của việc đang làm; không commit secret/.env/file tạm/output render nặng không thuộc repo. Typecheck/test theo rule repo trước push khi có thay đổi code.
+- Áp cho mọi repo Linh giao việc (explainer-video, sciencepedia, dharma/Tuệ Pháp, sciencepedia-social…), trừ khi Linh nói rõ giữ local/chưa push cho đúng thay đổi đó.
