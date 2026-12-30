@@ -258,7 +258,7 @@ Nguồn: `out/blood-cancer-types-role-model/render.py` (bản hook-comment VtMtL
 
 ### Renderer role model bắt buộc (long-form Sciencepedia)
 - Dùng lại **chính renderer role model** (Tập 3 v2 / chuẩn Tập 2 v5), không viết lại: camera dolly 1,00↔1,15 + arc pan theo slack, easing `0,15p+0,85·smoothstep(p)`, nguồn **supersample 3840×2160**, AFFINE subpixel **BICUBIC**, crossfade nền không blend overlay, hạt/bong bóng + ambient role model.
-- Encode segment: **`preset medium`, `crf25`, `maxrate 950k`, `bufsize 1400k`** (chuẩn Tập 2 v5; trần dung lượng ép xuống thì ghi rõ đánh đổi và vẫn phải qua đo độ nét), **chỉ ép keyframe khung 5** (ngay khi crossfade kết thúc), không ép thêm khung 0, không nén lại lần hai.
+- Encode segment: ~~`preset medium`, `crf25`, `maxrate 950k`, `bufsize 1400k`~~ (**supersede 30/12/2026** bởi chuẩn HD 1080p ở cuối file — trần 950k là nguyên nhân mờ 20/26 video; file đăng encode một lần ≈6–8 Mbps dài / ≈4–6 Mbps reel), **chỉ ép keyframe khung 5** (ngay khi crossfade kết thúc), không ép thêm khung 0, không nén lại lần hai.
 - Mọi sai lệch thông số so với renderer role model phải ghi lý do + đo so sánh trước/sau; không đo được thì không đổi.
 
 ### QA gate chặn đăng — đủ mọi mục mới được đăng/thay bản
@@ -399,3 +399,17 @@ Bìa reel "UNG THƯ BẮT ĐẦU TỪ ĐÂU?" (video Ung thư bắt đầu từ 
 - Báo cáo hoàn thành phải kèm **commit hash + remote/branch đã push** và xác nhận working tree sạch (hoặc liệt kê rõ phần còn chưa commit và lý do). Chưa push được (lỗi mạng/quyền/conflict) phải nói thẳng là chưa xong, không báo hoàn thành.
 - Trước commit: kiểm `git status`/diff để chỉ commit đúng phạm vi thay đổi của việc đang làm; không commit secret/.env/file tạm/output render nặng không thuộc repo. Typecheck/test theo rule repo trước push khi có thay đổi code.
 - Áp cho mọi repo Linh giao việc (explainer-video, sciencepedia, dharma/Tuệ Pháp, sciencepedia-social…), trừ khi Linh nói rõ giữ local/chưa push cho đúng thay đổi đó.
+
+## Bài học 30/12/2026 — chuẩn HD 1080p, bật tải lên HD Facebook (Linh chốt)
+
+### Sự cố gốc
+- Linh xem funnel Episode 1 trên điện thoại và hỏi “Có phải video bị mờ không”, yêu cầu “Kiểm tra tại sao, rà lại tất cả bài đã đăng” (30/12/2026). Audit độ nét 26 video đã đăng: **20/26 mờ/mềm rõ (7/7 video dài + 13/19 Shorts)**; nguyên nhân số một là trần tự áp `maxrate 950k` + file ≤85 MB khiến video dài 1080p chỉ còn 0,47–1,01 Mbps, cộng nén hai lần (`upload85`/`upload70`) và QA gate thiếu sàn bitrate tuyệt đối. Báo cáo: `~/workspace/your_files/sharpness-audit-2026-12-30/BAO-CAO-DO-NET.md`.
+- Linh chốt nguyên văn hai ý: **“Bật chế độ Tải lên HD trong cài đặt Facebook/Meta Business Suite”** và **“Xuất video ở độ phân giải 1080p, 30fps hoặc 60fps, khung dọc 9:16 (1080x1920) cho Reels, tránh để Facebook tự nén mạnh.”**
+
+### Chuẩn khóa cứng
+1. **Bật tải lên HD trước khi đăng:** kiểm tra/bật chế độ Tải lên HD (HD upload) trong cài đặt Facebook/Meta Business Suite của Page Sciencepedia và **kiểm chứng trạng thái trên Page/Business Suite thật** trước suất đăng; connector không đọc được cài đặt này thì kiểm thủ công trong Business Suite, không báo “đã bật” khi chưa nhìn thấy. Bật HD không khôi phục được file nguồn đã nén thấp — file đăng vẫn phải đạt chuẩn xuất dưới đây.
+2. **Độ phân giải native 1080p:** video dài/ngang **1920×1080**; Reel/Shorts dọc **1080×1920 (9:16)** full-bleed, plate dọc native (cấm plate ngang đặt vào khung dọc + dải mờ lấp). Không upscale từ bản 720p/preview lên 1080p để “đạt chuẩn” — render/encode từ khung nguồn gốc.
+3. **Frame rate 30 hoặc 60 fps:** mặc định **30 fps** cho documentary/reel Sciencepedia, 60 fps chỉ khi chuyển động thật sự cần; một video một frame rate nhất quán từ render tới file đăng, cấm nhân đôi khung giả lập fps cao hơn nguồn.
+4. **Bitrate đủ cao, bỏ trần cũ cho file đăng:** chuẩn `preset medium, crf25, maxrate 950k, bufsize 1400k` và trần ≤85 MB (`upload85`/`upload70`) **supersede cho file đăng** từ 30/12/2026 (giữ làm ghi chú lịch sử nguyên nhân mờ). File đăng encode **một lần** từ khung/segment chất lượng cao, preset medium/slow, mục tiêu **≈6–8 Mbps video dài 1920×1080** và **≈4–6 Mbps reel 1080×1920** để Facebook/YouTube nén lại vẫn giữ chi tiết; cấm transcode chồng từ bản đã nén, cấm dùng bản preview nhẹ (720p/~40 MB) làm file đăng. Dung lượng file đăng lớn hơn trần cũ là bình thường, không tự nén xuống cho vừa trần nội bộ.
+5. **QA gate đếm số trên đúng file đăng:** ffprobe ghi vào báo cáo gate độ phân giải + fps + codec + bitrate trung bình + dung lượng của **file sẽ tải lên** (không phải file final khác), kèm gate độ nét chuyển cảnh +0,25s/+0,42s hiện hành; sai kích thước/fps hoặc bitrate dưới sàn mục tiêu = fail chặn đăng, encode lại từ nguồn rồi QA lại. Sau khi đăng/hẹn, kiểm chứng bản phát HD/chất lượng phát thật trên Facebook/YouTube (không chỉ trạng thái upload thành công) và báo kèm kết quả.
+6. **Áp dụng:** mọi render/file đăng từ 30/12/2026 (mẫu gửi duyệt có thể nhẹ để xem, nhưng phải ghi rõ là preview và file đăng riêng đạt chuẩn này). Video đã đăng bị mờ: thay/đăng lại vẫn theo rule ≥100 view giữ nguyên, kiểm view live trước khi xóa — chuẩn HD không tự cấp quyền đăng lại.
