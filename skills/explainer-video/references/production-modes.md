@@ -35,17 +35,19 @@ cut, and 56–119 s is noted as below the default band (informational — a
 mechanism that honestly finishes early is fine; padding to reach 120 s is
 not). Undeclared mode keeps legacy behaviour (no duration gate).
 
-### Long-form role model — bone marrow fixed cut (Linh, 2026-12-22)
+### Long-form role model — Tập 3 “Cuộc chiến trong máu” v2 (Linh, 2026-12-24)
 
-The reference for Sciencepedia long-form is **“Hàng Tỷ Tế Bào Máu Được Tạo Ra
-Mỗi Ngày Như Thế Nào? Khám Phá Tủy Xương 3D” (fixed cut)**:
-`out/bone-marrow-longform-16x9-final-fixed.mp4` (1920×1080, 24 fps, 387.90 s,
-39 scenes / 8 chapters). DNA v6 remains the vertical-reel role model. Match
-the fixed cut's contract: one guiding question; consequence hook; continuous
+The reference for Sciencepedia long-form is **Tập 3 “CUỘC CHIẾN TRONG MÁU:
+KHI CƠ THỂ BỊ TẤN CÔNG” v2**:
+`out/immune-war-ep3-16x9-v2-camera-ambient.mp4` (1920×1080, 24 fps, 570.88 s,
+89 scenes / 89 illustrations, ≤9.9 s/scene, YouTube `ppSpMl1JZuA`), superseding
+the bone-marrow fixed cut of 2026-12-22 (history/voice-subtitle reference
+only). DNA v6 remains the vertical-reel role model. Match
+the role model's contract: one guiding question; consequence hook; continuous
 chapter journey with sub-question + re-hook + hand-off per chapter; **one
 scene-specific illustration per scene** (chapter mockups lock identity only —
 never crop/flip a handful of chapter images across the whole film); scenes
-≤20 s; **no top black bar, HOOK/chapter title, or scene counter** — only the
+≤10 s per illustration; **no top black bar, HOOK/chapter title, or scene counter** — only the
 structure label and verbatim subtitles; labels change on the spoken cue and
 the anchor touches the named structure in that scene's own image (never one
 fixed anchor reused across differently cropped/flipped backgrounds); audit

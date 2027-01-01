@@ -21,10 +21,11 @@ camera dolly/lia vòng cung nhìn thấy rõ, phụ đề nguyên văn đồng b
 toàn Reel, giọng gốc ~130 Hz và phát âm khóa ở mục 4. Chi tiết đầy đủ:
 `references/sciencepedia-lessons.md`, mục “ROLE MODEL VIDEO MỚI — DNA v6”.
 
-**Role model video dài (Linh chốt 2026-12-22):** mẫu chuẩn long-form là
-**“Hàng Tỷ Tế Bào Máu Được Tạo Ra Mỗi Ngày Như Thế Nào? Khám Phá Tủy Xương
-3D” bản đã sửa** (`out/bone-marrow-longform-16x9-final-fixed.mp4`,
-1920×1080, 387,90 giây, 39 cảnh/8 chương). QA long-form phải chặn: hình
+**Role model video dài (Linh chốt 2026-12-24):** mẫu chuẩn long-form là
+**Tập 3 “CUỘC CHIẾN TRONG MÁU: KHI CƠ THỂ BỊ TẤN CÔNG” v2**
+(`out/immune-war-ep3-16x9-v2-camera-ambient.mp4`, 1920×1080, 570,88 giây,
+89 cảnh/89 minh họa, ≤9,9 giây/cảnh, YouTube `ppSpMl1JZuA`), supersede bản
+tủy xương 22/12 (giữ làm lịch sử/tham khảo giọng-phụ đề). QA long-form phải chặn: hình
 chương lặp cắt/lật cho nhiều cảnh thay vì minh họa riêng từng cảnh; thanh
 đen/chữ HOOK/tên chương/bộ đếm cảnh phía trên; nhãn lệch cue lời đọc hoặc
 điểm neo không chạm đúng cấu trúc được gọi tên trong chính hình của cảnh

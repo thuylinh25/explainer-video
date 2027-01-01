@@ -515,3 +515,35 @@ Bìa reel "UNG THƯ BẮT ĐẦU TỪ ĐÂU?" (video Ung thư bắt đầu từ 
 5. **Plate thiết bị/thủ thuật y tế đúng thực hành thật:** tư thế cơ thể đúng quy trình (chạy thận: cẳng tay/bàn tay ngửa lên, kim + ống trên mặt trong cẳng tay), màn hình thiết bị **sáng và hiện chỉ số thật** đúng đơn vị/dấu của máy thật (áp lực động mạch trước bơm âm), panel màn hình lọt trong viền máy, không tràn/thò ra ngoài, không che bởi nhãn. QA crop ≥200% vùng tay + màn hình xem trực tiếp trước khi gửi mẫu; chỉ số minh họa điển hình phải ghi rõ không phải kê đơn.
 6. **Reel funnel là một phần gói bản dài, rà định kỳ:** bản dài xong là reel đẩy làm cùng gói, đăng sau bản dài, Related + ghim sau khi cả hai public — không để Linh hỏi “có reel đẩy chưa”. Mỗi đợt đăng series mới, rà toàn bộ video dài đã/sắp đăng đối chiếu file funnel: thiếu reel thì làm + đăng luôn theo lệnh hiện hành, có reel chưa đăng thì đăng nốt, Related trỏ ID đã xóa thì cập nhật.
 7. **Áp dụng:** mọi render/đăng từ 01/01/2027, gồm mẫu, bản đầy đủ, reel funnel, bìa. Một lỗi thuộc họ trên = rà 100% họ lỗi trong đợt đăng liên quan (bìa mọi video vừa đăng, độ nét mọi chuyển cảnh, file upload mọi suất hẹn) trước khi báo xong.
+
+## Bài học bổ sung rà soát 01/01/2027 — tự động push, duyệt long-form, gói đăng đầy đủ, bản mờ đã đăng, audio đuôi
+
+Rà soát toàn bộ bài học Sciencepedia 01/01/2027 (Linh: “Push toàn bộ bài học bên kênh sciencepedia”): các mục dưới đây đã chốt trong vận hành nhưng chưa có trong file này/SKILL/AGENTS, nay khóa cứng. Không đụng video đã đăng chỉ vì bổ sung bài học.
+
+### 1. Có bài học là tự động commit + push ngay (Linh, 01/01/2027)
+- Linh chốt: “Lần sau có bài học phải tự động push”. Mọi bài học mới (lỗi Linh bắt, rule Linh chốt, chuẩn role model, gate QA) phải ghi vào `sciencepedia-lessons.md` + tóm tắt vào `SKILL.md`/`AGENTS.md` khi là gate chặn, rồi **commit + push lên remote `linh` (thuylinh25/explainer-video) ngay trong cùng lượt**, không chờ Linh hỏi “push chưa”.
+- Báo cáo kèm hash + remote/branch + tree sạch. Push lỗi = chưa xong, báo rõ. Chỉ kiểm tra `git status`/diff để commit đúng phạm vi bài học/skill, không kèm secret/.env/file render nặng.
+
+### 2. Long-form: mẫu chuyển động duyệt trước, bản đầy đủ duyệt trước khi đăng
+- Reel Linh đã ra lệnh: mockup là QA nội bộ, render + bìa + phụ đề + hẹn fanpage/YouTube luôn, không hỏi duyệt (rule 22/12). **Long-form documentary là ngoại lệ:** mẫu duyệt phải **chuyển động thật** (đúng pipeline/camera/giọng/phụ đề cuối, không ảnh tĩnh, không giọng tạm), Linh duyệt mẫu mới render bản đầy đủ.
+- **Mẫu duyệt không bảo đảm bản đầy đủ** (cả hai tập ung thư 24–25/12): bản đầy đủ QA đếm số 100% trên file cuối và **Linh duyệt bản đầy đủ trước khi đăng/hẹn** long-form. Không tự đăng long-form theo quyền tự chủ của reel.
+
+### 3. Gói đăng đầy đủ mới được đăng — thiếu mô tả/chapters/tags là chưa xong
+- Linh bắt lỗi 30/12: “sao lại thiếu nội dung mô tả”. Chỉ đăng/hẹn khi đủ: tiêu đề + bìa đúng role model gắn ngay khi đăng + **mô tả đầy đủ nguyên văn bản đã lưu** (không thay bằng giới thiệu ngắn/hashtag) + chapters (long-form) + tags + đúng một playlist chủ đề + SRT Anh khớp cue + gỡ CC Việt tự động (SRT Anh thủ công giữ) + Related reel→bản dài + bình luận ghim.
+- Bình luận ghim Shorts hướng người xem **nhấn Video liên quan** (URL trong bình luận Shorts không bấm được); link bản dài dạng text chỉ là dự phòng. Related nhiều reel → một bản dài được phép.
+- Kiểm chứng từng suất trên platform thật cả fanpage lẫn YouTube (assignment ≠ scheduled ≠ published); quota Facebook chạm trần thì **suất hẹn mới ưu tiên trước bài thay thế**, bài thay dời buổi sáng hôm sau, không đăng trùng, không xóa bản cũ khi kết quả chưa chắc.
+
+### 4. Bản mờ đã đăng giữ nguyên, chỉ làm lại bài sắp đăng
+- Sau audit HD 30/12 Linh đảo quyết định trong cùng buổi sáng: **video đã đăng bị mờ giữ nguyên, không encode lại/đăng lại chỉ vì mờ** (“không encode lại nữa”, “giữ nguyên”); chuẩn HD áp cho file sắp đăng — bài sắp đăng bị mờ thì làm lại trước giờ phát.
+- Rule này đi cùng ngưỡng ≥100 view giữ nguyên và kiểm view live ngay trước mọi xóa/thay. Chuẩn HD không tự cấp quyền thay bản đã công khai; thay bản công khai vẫn cần lệnh riêng của Linh kèm đánh đổi mất view.
+
+### 5. Audio đủ đuôi: thời lượng luồng + loudness 30 giây cuối
+- QA file cuối bắt buộc ffprobe riêng thời lượng luồng audio và video (chênh >0,5s = fail, đã có ở mục 23/12) **và đo loudness 30 giây cuối** so với nguồn: loudnorm/encode có thể cắt đuôi âm thầm mà tổng loudness vẫn đạt (bài học 01/01/2027 từ kênh nhạc: audio hụt 28s cuối, chỉ phát hiện khi Linh xem tới 5:16). Đuôi câm/hụt tiếng = fail, dựng lại audio đủ thời lượng (pad/trim quanh loudnorm), remux và đo lại đuôi trước khi gửi/đăng.
+- Preview gửi Linh duyệt phải đủ nét để đánh giá (1080p, <45MB); preview bitrate thấp không phải bằng chứng độ nét và không bao giờ là file đăng (mục 01/01/2027).
+
+### 6. Chính tả/dấu mọi bề mặt chữ + một lỗi = rà toàn bộ họ lỗi
+- Kiểm chính tả/dấu từng chữ trên **mọi** bề mặt: bìa, phụ đề cháy, SRT, nhãn, tiêu đề, caption, mô tả, bình luận ghim, end card (Linh 29/12 sau lỗi “Bớng”: “Lần sau kiểm tra text kỹ xem bị sai chính tả không”). Chữ trên bìa phải khớp tiêu đề Studio (bài học bìa “loét dạ dày” ≠ tiêu đề “trào ngược” 31/12).
+- Linh chỉ một lỗi là rà **100% họ lỗi đó** trong video/đợt đăng liên quan, không chỉ sửa đúng chỗ Linh chỉ; báo cáo ghi số đếm rà soát.
+
+### 7. Không quiz/streak trên kênh Sciencepedia
+- Không quiz, không cơ chế streak/điểm trên video, fanpage hay bình luận ghim Sciencepedia (rule đứng của Linh cho mọi kênh Linh kiểm soát). Câu hỏi bình luận cuối video là câu hỏi mở khơi gợi thảo luận, không phải quiz có đáp án chấm điểm.
