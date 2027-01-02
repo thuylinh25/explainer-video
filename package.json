@@ -48,7 +48,9 @@
     "test": "node core/tests/run-all-tests.mjs",
     "qa": "node core/qa/science-qa.mjs",
     "test:qa": "node core/tests/science-qa.test.mjs",
-    "test:thumbnails": "node --test skills/explainer-video/scripts/thumbnail.test.mjs"
+    "test:thumbnails": "node --test skills/explainer-video/scripts/thumbnail.test.mjs",
+    "qa:publish": "node skills/explainer-video/scripts/publish-quality-gate.mjs",
+    "test:publish-gate": "node --test skills/explainer-video/scripts/publish-quality-gate.test.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.50.0",

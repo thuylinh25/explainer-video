@@ -547,3 +547,18 @@ Rà soát toàn bộ bài học Sciencepedia 01/01/2027 (Linh: “Push toàn b�
 
 ### 7. Không quiz/streak trên kênh Sciencepedia
 - Không quiz, không cơ chế streak/điểm trên video, fanpage hay bình luận ghim Sciencepedia (rule đứng của Linh cho mọi kênh Linh kiểm soát). Câu hỏi bình luận cuối video là câu hỏi mở khơi gợi thảo luận, không phải quiz có đáp án chấm điểm.
+
+## Bài học 02/01/2027 — cổng chất lượng xuất bản chạy được: chỉ đăng bản gốc nét, chặn file nén/preview, token duyệt của người
+
+Linh (02/01/2027, đặc tả tiếng Anh): "20 out of the first 26 YouTube Shorts were blurry because compressed video versions were downloaded instead of the original high-quality exports. After switching to higher-quality downloads, channel performance improved significantly." Yêu cầu audit + sửa pipeline xuất bản: ưu tiên bản gốc nét, cấm preview nén làm file đăng, ffprobe thật, kiểm tự động mờ/nén/phụ đề/artifact, so nguồn–bản cuối, chặn đăng khi fail, báo cáo hình ảnh, duyệt của người trước upload, giữ nguyên tính năng cũ, không upscale rồi tuyên bố khôi phục chi tiết.
+
+### Nguyên nhân gốc
+Chuỗi nén thay bản gốc ở nhiều mắt xích: trần encode tự áp `maxrate 950k`/≤85MB (`upload85/upload70`), file `preview720` bị hẹn/đăng làm final vì giới hạn browser (Thận Ep1–Ep3), bản tải nén từ nền tảng bị dùng như nguồn, và chuẩn HD 30/12 chỉ nằm dạng văn bản — không có cổng chạy được đo đúng file sẽ tải lên và chặn upload, nên audit từng báo đạt trên file preview/upload95 và Linh bắt mờ trên máy thật. Audit 30/12 đo cùng chuỗi: 20/26 video đã đăng mềm, bản dài 0,47–1,01 Mbps.
+
+### Chuẩn khóa cứng từ 02/01/2027
+1. **Chỉ bản gốc nét là file đăng/nguồn:** luôn chọn bản xuất gốc chất lượng cao nhất; cấm tải bản nén từ nền tảng làm nguồn; chỉ còn bản nén thì DỪNG và báo Linh, cấm upscale tuyên bố khôi phục chi tiết gốc.
+2. **Cổng chạy được trước mọi upload/hẹn:** `node skills/explainer-video/scripts/publish-quality-gate.mjs --file <đúng file sẽ tải lên> --source <bản gốc> --kind shorts|reel|long --approve "<người duyệt>"`. Cổng ffprobe độ phân giải/codec/fps/bitrate, chặn tên file preview/720/upload85/upload70/draft/lowres, độ phân giải dưới chuẩn, 24fps, bitrate/bpp dưới sàn (reel ≥4 Mbps, dài ≥6 Mbps), upscale so nguồn, bitrate bản cuối sụp so nguồn (<25% fail), lấy mẫu khung đo Laplacian mờ/blockiness/dải phụ đề/vùng an toàn x≤880, black/freeze detect, SSIM/PSNR so nguồn, xuất báo cáo HTML+JSON+contact sheet.
+3. **Mã thoát quyết định:** 0 = được đăng; 2 = chặn vì fail nghiêm trọng, xuất lại từ bản gốc; 3 = chưa có token duyệt hoặc `--check-only` (chỉ báo cáo, NOT APPROVED FOR UPLOAD); 1 = lỗi dùng/IO. WARN phải đọc, xem báo cáo hình ảnh trước upload.
+4. **Token duyệt của người bắt buộc, không tự đăng âm thầm:** `--approve`, `--approval-file` hoặc `<file>.approval.json`. Lệnh rõ của Linh cho đúng reel/video là token duyệt ghi `Linh (ordered YYYY-MM-DD)` (giữ quyền tự chủ reel đã chốt 22/12); long-form vẫn cần Linh duyệt bản đầy đủ mới cấp token.
+5. **Hệ quả thật:** file kiểu upload95 (~0,82 Mbps bản dài) không qua cổng nữa; nén vì trần browser vẫn 1080p mà dưới sàn thì báo Linh như ngoại lệ mờ đã biết để Linh duyệt rõ, cổng không tự cho qua. Video đã đăng mờ giữ nguyên theo rule ≥100 view/giữ nguyên 30/12; cổng áp cho file sắp đăng.
+6. **Giới hạn đo thật:** Laplacian tuyệt đối phụ thuộc nội dung (chữ nhãn nhỏ làm preview720 điểm cao hơn reel HQ) nên chỉ chặn mờ nặng; độ phân giải + sàn bitrate/bpp + tên file + so nguồn là tiêu chí chống nén chính. Máy này không có tesseract nên OCR không chạy — cổng ghi rõ và bắt kiểm khung bằng mắt, không tuyên bố OCR đạt. Chi tiết RCA/hiệu chuẩn/kiểm chứng: `references/publish-quality-gate.md`; test `npm run test:publish-gate`.
